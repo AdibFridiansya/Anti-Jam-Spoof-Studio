@@ -65,7 +65,7 @@ class GNSSBridgeClient:
                         pass
             self._proc = None
 
-    def evaluate_epoch(self, req: dict[str, Any]) -> dict[str, Any]:
+    def evaluate_epoch_raw_json(self, req: dict[str, Any]) -> bytes:
         lat_rad = math.radians(float(req.get("latDeg", 0.0)))
         lon_rad = math.radians(float(req.get("lonDeg", 0.0)))
         alt_m = float(req.get("altMsl", 0.0))
@@ -122,7 +122,9 @@ class GNSSBridgeClient:
                     proc.stdin.flush()
                     resp_line = proc.stdout.readline()
                     if resp_line:
-                        return json.loads(resp_line)
+                        cleaned = resp_line.strip()
+                        if cleaned.startswith("{"):
+                            return cleaned.encode("utf-8")
                 except Exception:
                     pass
                 # Restart once on broken pipe
@@ -134,4 +136,7 @@ class GNSSBridgeClient:
                 if attempt == 1:
                     break
 
-        return {"ok": False, "error": "gnss_bridge_unavailable"}
+        return b'{"ok":false,"error":"gnss_bridge_unavailable"}'
+
+    def evaluate_epoch(self, req: dict[str, Any]) -> dict[str, Any]:
+        return json.loads(self.evaluate_epoch_raw_json(req).decode("utf-8"))

@@ -175,6 +175,7 @@
   function stepWindAnimation(ts) {
     windRafId = requestAnimationFrame(stepWindAnimation);
     if (
+      document.hidden ||
       state.isMissionMode ||
       !state.windEnabled ||
       !state.map ||
@@ -476,10 +477,16 @@
     return name.slice(0, 12);
   }
 
-  function propagateSatPoint(satrec, date) {
+  const OMEGA_EARTH_RAD_S = 7.2921159e-5;
+
+  function propagateSatPoint(satrec, date, gmstOpt) {
     const pv = satellite.propagate(satrec, date);
     if (!pv || !pv.position || !pv.velocity) return null;
-    const gmst = satellite.gstime(date);
+    const gmst = Number.isFinite(gmstOpt) ? gmstOpt : satellite.gstime(date);
+    const ecf = satellite.eciToEcf(pv.position, gmst);
+    if (!ecf || !Number.isFinite(ecf.x) || !Number.isFinite(ecf.y) || !Number.isFinite(ecf.z)) {
+      return null;
+    }
     const gd = satellite.eciToGeodetic(pv.position, gmst);
     const lon = satellite.degreesLong(gd.longitude);
     const lat = satellite.degreesLat(gd.latitude);
@@ -488,7 +495,21 @@
       return null;
     }
     const velKmS = Math.hypot(pv.velocity.x, pv.velocity.y, pv.velocity.z);
-    return { lon, lat, altKm, velKmS, eciPos: pv.position, gmst };
+
+    // Exact analytical orbital ground-track heading from ECI velocity (zero 2nd SGP4 propagation!)
+    const cg = Math.cos(gmst), sg = Math.sin(gmst);
+    const vxRot = cg * pv.velocity.x + sg * pv.velocity.y;
+    const vyRot = -sg * pv.velocity.x + cg * pv.velocity.y;
+    const veX = vxRot + OMEGA_EARTH_RAD_S * ecf.y;
+    const veY = vyRot - OMEGA_EARTH_RAD_S * ecf.x;
+    const veZ = pv.velocity.z;
+    const sLat = Math.sin(gd.latitude), cLat = Math.cos(gd.latitude);
+    const sLon = Math.sin(gd.longitude), cLon = Math.cos(gd.longitude);
+    const vE = -sLon * veX + cLon * veY;
+    const vN = -sLat * cLon * veX - sLat * sLon * veY + cLat * veZ;
+    const headingDeg = ((Math.atan2(vE, vN) * 180) / Math.PI + 360) % 360;
+
+    return { lon, lat, altKm, velKmS, headingDeg, eciPos: pv.position, ecf, gmst };
   }
 
   function computeLookAngles(eciPos, gmst, obsLatDeg, obsLonDeg) {
@@ -602,8 +623,8 @@
     // Identical screen-space amplitude (~6.5 px) & wavelength (~38 px) for every satellite!
     const ampDeg = Math.min(arcDeg * 0.14, Math.min(0.42, Math.max(0.0015, degPerPx * 6.5)));
     const waveLenDeg = Math.max(0.012, degPerPx * 38.0);
-    const cycles = Math.max(1.5, Math.min(26.0, arcDeg / waveLenDeg));
-    const N = Math.max(48, Math.min(180, Math.ceil(cycles * 12)));
+    const cycles = Math.max(1.5, Math.min(24.0, arcDeg / waveLenDeg));
+    const N = Math.max(36, Math.min(120, Math.ceil(cycles * 9)));
     const ampRad = ampDeg * DEG;
     const ph = phaseRad || 0;
 
@@ -695,6 +716,7 @@
     droneWaveRafId = requestAnimationFrame(stepDroneWaveAnimation);
     const map = state.map;
     if (
+      document.hidden ||
       !map ||
       state.isMissionMode ||
       !state.gnssEnabled ||
@@ -705,17 +727,24 @@
     ) {
       return;
     }
-    // ~24 FPS smooth traveling white sine wave on Globe/Regional view (ultra-light CPU!)
-    if (ts - droneWaveLastMs < 42) return;
+    // ~16 FPS smooth traveling white sine wave on Globe/Regional view (55%+ less GeoJSON worker churn!)
+    if (ts - droneWaveLastMs < 62) return;
     droneWaveLastMs = ts;
     updateDroneSignalLinksLayer(map, lastSatPosCache, ts * 0.0055);
   }
 
   function syncDroneLinksOpacity(_map) {}
 
+  let lastEcefSnap = null;
+  let lastEcefSnapMs = 0;
+
   function getSatelliteEcefSnapshot() {
     if (!state.satRecords.length || typeof satellite === "undefined") {
       return { timestampMs: Date.now(), constellationFilter: state.constellationFilter, satellites: [] };
+    }
+    const nowPerf = performance.now();
+    if (lastEcefSnap && nowPerf - lastEcefSnapMs < 550 && lastEcefSnap.constellationFilter === state.constellationFilter) {
+      return lastEcefSnap;
     }
     const now = new Date();
     const gmst = satellite.gstime(now);
@@ -738,11 +767,13 @@
         ecef: [ecf.x * 1000.0, ecf.y * 1000.0, ecf.z * 1000.0],
       });
     }
-    return {
+    lastEcefSnap = {
       timestampMs: now.getTime(),
       constellationFilter: state.constellationFilter,
       satellites: out,
     };
+    lastEcefSnapMs = nowPerf;
+    return lastEcefSnap;
   }
 
   function getFilteredSatRecords() {
@@ -1068,28 +1099,18 @@
 
     const satFeatures = [];
     const satPosMap = new Map();
+    const gmstNow = satellite.gstime(now);
     let selectedDetail = null;
 
     for (let i = 0; i < filtered.length; i++) {
       const s = filtered[i];
-      const pos = propagateSatPoint(s.satrec, now);
+      const pos = propagateSatPoint(s.satrec, now, gmstNow);
       if (!pos) continue;
       satPosMap.set(s.noradId, pos);
 
       const isSelected = state.selectedNorad === s.noradId;
       const color = CONSTELLATION_COLORS[s.constellation] || "#22d3ee";
-
-      // Compute orbital ground-track heading so the FireMap satellite icon aligns smoothly along its orbit!
-      let headingDeg = 0;
-      const posNext = propagateSatPoint(s.satrec, new Date(nowMs + 30000));
-      if (posNext) {
-        const dLat = posNext.lat - pos.lat;
-        let dLon = posNext.lon - pos.lon;
-        if (dLon > 180) dLon -= 360;
-        if (dLon < -180) dLon += 360;
-        const dx = dLon * Math.cos((pos.lat * Math.PI) / 180);
-        headingDeg = ((Math.atan2(dx, dLat) * 180) / Math.PI + 360) % 360;
-      }
+      const headingDeg = pos.headingDeg || 0;
 
       satFeatures.push({
         type: "Feature",
@@ -1147,7 +1168,7 @@
         for (let i = 0; i < filtered.length; i++) {
           const s = filtered[i];
           const isSel = state.selectedNorad === s.noradId;
-          const pos = propagateSatPoint(s.satrec, now);
+          const pos = satPosMap.get(s.noradId);
           if (!pos) continue;
           const lk = computeLookAngles(pos.eciPos, pos.gmst, refLat, refLon);
           if (!isSel && lk.elDeg < maskDeg) continue;
@@ -1621,11 +1642,18 @@
       loadWindGrid();
       schedulePointWindFetch(map);
 
-      // Update posisi satelit GNSS live setiap 1 detik (nonaktif di mode Mission & tunda saat terbang street-level)
+      // Update posisi satelit GNSS live setiap 1 detik (nonaktif di mode Mission, saat tab tersembunyi, & saat zoom kota >=11.5)
+      let wasCityZoom = false;
       setInterval(() => {
-        if (state.isMissionMode) return;
-        if (window.__drone3dActiveFlight && state.map && state.map.getZoom() >= 12) return;
-        updateGnssPositions(false);
+        if (document.hidden || state.isMissionMode || !state.gnssEnabled) return;
+        const curZ = state.map ? state.map.getZoom() : 4;
+        if (curZ >= 11.5) {
+          wasCityZoom = true;
+          return;
+        }
+        const forceAfterCity = wasCityZoom;
+        wasCityZoom = false;
+        updateGnssPositions(forceAfterCity);
       }, 1000);
 
       // Jalankan animasi partikel angin 30 FPS ringan + animasi gelombang putih Drone->Satelit di Globe

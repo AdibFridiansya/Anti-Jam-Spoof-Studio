@@ -112,6 +112,9 @@
     gnssLastEvalMs: 0,
     gnssPrevPose: null,
     gnssPollTimer: null,
+    gnssFootprintCache: null,   // { ts, lat, lon, footprints } to avoid 650ms queryRenderedFeatures churn
+    canvasRect: null,           // cached canvas bounding rect (zero layout thrash on pointermove)
+    idleRepaintTimer: 0,        // 30 FPS throttled repaint timer when paused/idle waves are active
     waypointLabels: [],    // { wpIdx, text, x, y, z, stackIdx, aspect, mesh } — Home 3D play-only proximity labels
     poiLabels: [],         // { text, category, lon, lat, x, y, z, aspect, mesh } — Roof-elevated depth-tested Google-style POI labels
     poiLastRetryTs: 0,
@@ -2470,9 +2473,18 @@
     return (px - qx) * (px - qx) + (py - qy) * (py - qy);
   }
 
+  function getCachedCanvasRect() {
+    if (sim.canvasRect) return sim.canvasRect;
+    const cv = sim.map && typeof sim.map.getCanvas === "function" ? sim.map.getCanvas() : null;
+    if (!cv) return { left: 0, top: 0, width: window.innerWidth || 1280, height: window.innerHeight || 768 };
+    const rc = cv.getBoundingClientRect();
+    sim.canvasRect = { left: rc.left, top: rc.top, width: rc.width, height: rc.height };
+    return sim.canvasRect;
+  }
+
   function pickSignalRayAtScreen(clientX, clientY) {
     if (!sim.signalRaysEnabled || !sim.signalScreenRays.length || !sim.map) return null;
-    const rect = sim.map.getCanvas().getBoundingClientRect();
+    const rect = getCachedCanvasRect();
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
 
@@ -2564,7 +2576,7 @@
       .map((c) => ({ noradId: c.noradId, name: c.name, elev: c.elev, cn0: c.cn0 }));
 
     // Anchor hover card cleanly to the right edge of the hovered label (never covering the label text!)
-    const rect = map ? map.getCanvas().getBoundingClientRect() : { left: 0, top: 0 };
+    const rect = map ? getCachedCanvasRect() : { left: 0, top: 0 };
     const anchorX =
       hitInfo.onLabel && hitInfo.hit.lblPt
         ? rect.left + hitInfo.hit.lblPt[0] + (hitInfo.hit.visHalfW || 36)
@@ -2892,11 +2904,14 @@
 
   function evaluateGnssConstellationEpoch(force) {
     const map = sim.map;
-    if (!map || !sim.is3DMode || sim.gnssEvalInFlight) return;
+    if (!map || !sim.is3DMode || sim.gnssEvalInFlight || document.hidden) return;
     if (!window.__liveLayers || typeof window.__liveLayers.getSatelliteEcefSnapshot !== "function") return;
 
+    const hudVisible = document.body.classList.contains("gnss-hud-on");
+    const isActiveConsumer = hudVisible || sim.signalRaysEnabled || sim.status === "running";
+    const minIntervalMs = sim.status === "running" ? 650 : isActiveConsumer ? 850 : 3000;
     const nowMs = performance.now();
-    if (!force && nowMs - sim.gnssLastEvalMs < 480) return;
+    if (!force && nowMs - sim.gnssLastEvalMs < minIntervalMs) return;
 
     const snap = window.__liveLayers.getSatelliteEcefSnapshot();
     if (!snap || !Array.isArray(snap.satellites) || snap.satellites.length === 0) return;
@@ -2945,8 +2960,22 @@
       sim.gnssPrevPose = null;
     }
 
-    // Local 3D building footprints for true Urban Canyon NLOS raycasting!
-    const footprints = map.getZoom() >= 14.2 ? buildLocalBuildingFootprints(map, latDeg, lonDeg, 250) : [];
+    // Cached local 3D building footprints for true Urban Canyon NLOS raycasting (avoids 650ms queryRenderedFeatures churn!)
+    let footprints = [];
+    if (map.getZoom() >= 14.2) {
+      const fc = sim.gnssFootprintCache;
+      if (
+        fc &&
+        nowMs - fc.ts < 2500 &&
+        Math.abs(fc.lat - latDeg) < 0.00008 &&
+        Math.abs(fc.lon - lonDeg) < 0.00008
+      ) {
+        footprints = fc.footprints;
+      } else {
+        footprints = buildLocalBuildingFootprints(map, latDeg, lonDeg, 250);
+        sim.gnssFootprintCache = { ts: nowMs, lat: latDeg, lon: lonDeg, footprints };
+      }
+    }
     const latRad = latDeg * DEG;
     const lonRad = lonDeg * DEG;
     const rDroneE = curvilinearToEcefJs(latRad, lonRad, altMsl);
@@ -3234,13 +3263,25 @@
           sim.renderer.render(sim.scene, sim.camera);
         }
 
-        // Self-repaint while hovering (stopped) or when animated 3D GNSS sine waves are visible
-        if (sim.status === "stopped" || (sim.signalRaysEnabled && sim.gnssSolution && sim.status === "idle")) {
-          map.triggerRepaint();
+        // Throttled ~30 FPS self-repaint while hovering (stopped) or animating idle 3D sine waves (zoom>=7.8)
+        // Active flight (status==="running") already repaints at 60 FPS via tickSim -> jumpTo!
+        const needIdleAnim =
+          !document.hidden &&
+          (sim.status === "stopped" ||
+            (sim.signalRaysEnabled && sim.gnssSolution && sim.status === "idle" && zoom >= 7.8));
+        if (needIdleAnim && !sim.idleRepaintTimer) {
+          sim.idleRepaintTimer = setTimeout(() => {
+            sim.idleRepaintTimer = 0;
+            if (sim.map && sim.is3DMode && !document.hidden) sim.map.triggerRepaint();
+          }, 32);
         }
       },
 
       onRemove() {
+        if (sim.idleRepaintTimer) {
+          clearTimeout(sim.idleRepaintTimer);
+          sim.idleRepaintTimer = 0;
+        }
         disposeWaypointLabels();
         disposePoiLabels();
         sim.signalRayPool = [];
@@ -3511,17 +3552,15 @@
     const canvas = typeof map.getCanvas === "function" ? map.getCanvas() : null;
     if (!canvas) return;
     sim.mapInputBound = true;
-    sim.canvasWidth = canvas.clientWidth || window.innerWidth || 1280;
-    sim.canvasHeight = canvas.clientHeight || window.innerHeight || 768;
-
-    window.addEventListener(
-      "resize",
-      () => {
-        sim.canvasWidth = canvas.clientWidth || window.innerWidth || 1280;
-        sim.canvasHeight = canvas.clientHeight || window.innerHeight || 768;
-      },
-      { passive: true }
-    );
+    const refreshCanvasMetrics = () => {
+      const rc = canvas.getBoundingClientRect();
+      sim.canvasRect = { left: rc.left, top: rc.top, width: rc.width, height: rc.height };
+      sim.canvasWidth = rc.width || canvas.clientWidth || window.innerWidth || 1280;
+      sim.canvasHeight = rc.height || canvas.clientHeight || window.innerHeight || 768;
+    };
+    refreshCanvasMetrics();
+    window.addEventListener("resize", refreshCanvasMetrics, { passive: true });
+    map.on("resize", refreshCanvasMetrics);
 
     let clickDownX = 0, clickDownY = 0, clickDownBtn = -1;
     let hoverRafId = 0, hoverLastX = 0, hoverLastY = 0;

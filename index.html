@@ -653,10 +653,8 @@
   }
   .mp-side-header {
     padding: 14px 16px 12px;
-    background: rgba(255, 253, 250, 0.46);
+    background: rgba(255, 253, 250, 0.56);
     border-bottom: 1px solid rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -713,21 +711,19 @@
   .mp-card {
     background: linear-gradient(
       145deg,
-      rgba(255, 255, 255, 0.68) 0%,
-      rgba(255, 252, 248, 0.40) 56%,
-      rgba(255, 255, 255, 0.56) 100%
+      rgba(255, 255, 255, 0.76) 0%,
+      rgba(255, 252, 248, 0.54) 56%,
+      rgba(255, 255, 255, 0.66) 100%
     );
-    border: 1px solid rgba(255, 255, 255, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.86);
     border-radius: 16px;
     padding: 12px 13px;
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
     box-shadow:
       0 8px 24px rgba(186, 108, 62, 0.08),
       0 2px 6px rgba(28, 22, 18, 0.04),
       inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
       inset 1px 0 1px rgba(255, 255, 255, 0.55);
-    will-change: transform;
+    contain: layout style;
     transition: border-color 0.16s ease, box-shadow 0.16s ease;
   }
   .mp-card.mp-floating {
@@ -1935,10 +1931,8 @@
   }
   .home-side-header {
     padding: 14px 16px 12px;
-    background: rgba(255, 253, 250, 0.46);
+    background: rgba(255, 253, 250, 0.56);
     border-bottom: 1px solid rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2022,20 +2016,19 @@
     display: none;
     background: linear-gradient(
       145deg,
-      rgba(255, 255, 255, 0.68) 0%,
-      rgba(255, 252, 248, 0.40) 56%,
-      rgba(255, 255, 255, 0.56) 100%
+      rgba(255, 255, 255, 0.76) 0%,
+      rgba(255, 252, 248, 0.54) 56%,
+      rgba(255, 255, 255, 0.66) 100%
     );
-    border: 1px solid rgba(255, 255, 255, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.86);
     border-radius: 16px;
     padding: 12px 13px;
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
     box-shadow:
       0 8px 24px rgba(186, 108, 62, 0.08),
       0 2px 6px rgba(28, 22, 18, 0.04),
       inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
       inset 1px 0 1px rgba(255, 255, 255, 0.55);
+    contain: layout style;
     transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
   }
   .home-card.active {
@@ -5348,6 +5341,7 @@
       });
     }
 
+    let lastGnssSolDetail = null;
     function syncHomePanelUi() {
       let activeCount = 0;
       let rightCardCount = 0;
@@ -5370,6 +5364,12 @@
       if (homePanelBadge) {
         homePanelBadge.textContent = String(activeCount);
         homePanelBadge.classList.toggle("has-count", activeCount > 0);
+      }
+      if (homePanelState.gnss) {
+        if (typeof renderGnssHud === "function" && lastGnssSolDetail) renderGnssHud(lastGnssSolDetail);
+        if (window.__drone3d && typeof window.__drone3d.triggerGnssEval === "function") {
+          window.__drone3d.triggerGnssEval();
+        }
       }
       scheduleHomeMapResize();
     }
@@ -5673,7 +5673,6 @@
     };
     let lastSkyplotDots = [];
     let selectedHudNorad = null;
-    let lastGnssSolDetail = null;
 
     function drawGnssSkyplot(channels) {
       const cv = document.getElementById("gnss-skyplot");
@@ -5923,9 +5922,8 @@
       else el.classList.add("bad");
     }
 
-    window.addEventListener("studio:gnss-solution", (ev) => {
-      const d = ev.detail || {};
-      lastGnssSolDetail = d;
+    function renderGnssHud(d) {
+      if (!d || !homePanelState.gnss) return;
       const fixEl = document.getElementById("gnss-hud-fix");
       if (fixEl) {
         if (d.fix3d) {
@@ -5965,6 +5963,12 @@
           renderSelectedGnssBox({ noradId: selectedHudNorad, channel: ch, peers, solution: d });
         }
       }
+    }
+
+    window.addEventListener("studio:gnss-solution", (ev) => {
+      const d = ev.detail || {};
+      lastGnssSolDetail = d;
+      if (homePanelState.gnss) renderGnssHud(d);
     });
 
     // Wind Panel bindings

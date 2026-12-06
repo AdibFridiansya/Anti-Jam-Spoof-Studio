@@ -19,6 +19,7 @@ Arsitektur Ringan & Smooth (iGPU VRAM 500 MB):
 from __future__ import annotations
 
 import functools
+import gzip
 import http.server
 import json
 import os
@@ -819,10 +820,8 @@ def build_map_html() -> str:
   }
   .mp-side-header {
     padding: 14px 16px 12px;
-    background: rgba(255, 253, 250, 0.46);
+    background: rgba(255, 253, 250, 0.56);
     border-bottom: 1px solid rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -879,21 +878,19 @@ def build_map_html() -> str:
   .mp-card {
     background: linear-gradient(
       145deg,
-      rgba(255, 255, 255, 0.68) 0%,
-      rgba(255, 252, 248, 0.40) 56%,
-      rgba(255, 255, 255, 0.56) 100%
+      rgba(255, 255, 255, 0.76) 0%,
+      rgba(255, 252, 248, 0.54) 56%,
+      rgba(255, 255, 255, 0.66) 100%
     );
-    border: 1px solid rgba(255, 255, 255, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.86);
     border-radius: 16px;
     padding: 12px 13px;
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
     box-shadow:
       0 8px 24px rgba(186, 108, 62, 0.08),
       0 2px 6px rgba(28, 22, 18, 0.04),
       inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
       inset 1px 0 1px rgba(255, 255, 255, 0.55);
-    will-change: transform;
+    contain: layout style;
     transition: border-color 0.16s ease, box-shadow 0.16s ease;
   }
   .mp-card.mp-floating {
@@ -2101,10 +2098,8 @@ def build_map_html() -> str:
   }
   .home-side-header {
     padding: 14px 16px 12px;
-    background: rgba(255, 253, 250, 0.46);
+    background: rgba(255, 253, 250, 0.56);
     border-bottom: 1px solid rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2188,20 +2183,19 @@ def build_map_html() -> str:
     display: none;
     background: linear-gradient(
       145deg,
-      rgba(255, 255, 255, 0.68) 0%,
-      rgba(255, 252, 248, 0.40) 56%,
-      rgba(255, 255, 255, 0.56) 100%
+      rgba(255, 255, 255, 0.76) 0%,
+      rgba(255, 252, 248, 0.54) 56%,
+      rgba(255, 255, 255, 0.66) 100%
     );
-    border: 1px solid rgba(255, 255, 255, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.86);
     border-radius: 16px;
     padding: 12px 13px;
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
     box-shadow:
       0 8px 24px rgba(186, 108, 62, 0.08),
       0 2px 6px rgba(28, 22, 18, 0.04),
       inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
       inset 1px 0 1px rgba(255, 255, 255, 0.55);
+    contain: layout style;
     transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
   }
   .home-card.active {
@@ -5512,6 +5506,7 @@ def build_map_html() -> str:
       }});
     }}
 
+    let lastGnssSolDetail = null;
     function syncHomePanelUi() {{
       let activeCount = 0;
       let rightCardCount = 0;
@@ -5534,6 +5529,12 @@ def build_map_html() -> str:
       if (homePanelBadge) {{
         homePanelBadge.textContent = String(activeCount);
         homePanelBadge.classList.toggle("has-count", activeCount > 0);
+      }}
+      if (homePanelState.gnss) {{
+        if (typeof renderGnssHud === "function" && lastGnssSolDetail) renderGnssHud(lastGnssSolDetail);
+        if (window.__drone3d && typeof window.__drone3d.triggerGnssEval === "function") {{
+          window.__drone3d.triggerGnssEval();
+        }}
       }}
       scheduleHomeMapResize();
     }}
@@ -5837,7 +5838,6 @@ def build_map_html() -> str:
     }};
     let lastSkyplotDots = [];
     let selectedHudNorad = null;
-    let lastGnssSolDetail = null;
 
     function drawGnssSkyplot(channels) {{
       const cv = document.getElementById("gnss-skyplot");
@@ -6087,9 +6087,8 @@ def build_map_html() -> str:
       else el.classList.add("bad");
     }}
 
-    window.addEventListener("studio:gnss-solution", (ev) => {{
-      const d = ev.detail || {{}};
-      lastGnssSolDetail = d;
+    function renderGnssHud(d) {{
+      if (!d || !homePanelState.gnss) return;
       const fixEl = document.getElementById("gnss-hud-fix");
       if (fixEl) {{
         if (d.fix3d) {{
@@ -6129,6 +6128,12 @@ def build_map_html() -> str:
           renderSelectedGnssBox({{ noradId: selectedHudNorad, channel: ch, peers, solution: d }});
         }}
       }}
+    }}
+
+    window.addEventListener("studio:gnss-solution", (ev) => {{
+      const d = ev.detail || {{}};
+      lastGnssSolDetail = d;
+      if (homePanelState.gnss) renderGnssHud(d);
     }});
 
     // Wind Panel bindings
@@ -6338,6 +6343,7 @@ def build_map_html() -> str:
 
 
 _GNSS_BRIDGE: gnss_bridge_client.GNSSBridgeClient | None = None
+_SPRITE_MEM_CACHE: dict[str, bytes] = {}
 
 
 def _get_gnss_bridge(studio_dir: Path) -> gnss_bridge_client.GNSSBridgeClient:
@@ -6348,20 +6354,41 @@ def _get_gnss_bridge(studio_dir: Path) -> gnss_bridge_client.GNSSBridgeClient:
 
 
 class _StudioHandler(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def handle(self) -> None:
+        try:
+            super().handle()
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, OSError):
+            pass
+
     def log_message(self, format: str, *args) -> None:
         return
 
-    def _send_json(self, payload: dict, status: int = 200) -> None:
-        body = json.dumps(payload).encode("utf-8")
+    def end_headers(self) -> None:
+        # Enable browser caching for static JS/font/thumb assets while keeping HTML/API fresh
+        if self.path.startswith("/assets/"):
+            self.send_header("Cache-Control", "public, max-age=3600")
+        super().end_headers()
+
+    def _send_raw_json(self, body: bytes, status: int = 200) -> None:
         try:
+            use_gzip = len(body) >= 4096 and "gzip" in (self.headers.get("Accept-Encoding") or "")
+            out = gzip.compress(body, compresslevel=4) if use_gzip else body
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
+            if use_gzip:
+                self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(out)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(body)
+            self.wfile.write(out)
         except (ConnectionAbortedError, BrokenPipeError, ConnectionResetError):
             pass
+
+    def _send_json(self, payload: dict, status: int = 200) -> None:
+        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        self._send_raw_json(body, status=status)
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
@@ -6372,14 +6399,17 @@ class _StudioHandler(http.server.SimpleHTTPRequestHandler):
             ctype = "application/json; charset=utf-8" if fname.endswith(".json") else "image/png"
             local_file = cache_dir / fname
             try:
-                if not local_file.exists() or local_file.stat().st_size == 0:
-                    cache_dir.mkdir(parents=True, exist_ok=True)
-                    remote_url = f"{OPENFREEMAP_SPRITE_URL}@2x.{'json' if fname.endswith('.json') else 'png'}"
-                    req = urllib.request.Request(remote_url, headers={"User-Agent": "AntiJamSpoofStudio/1.0"})
-                    with urllib.request.urlopen(req, timeout=15) as resp:
-                        raw = resp.read()
-                    local_file.write_bytes(raw)
-                body = local_file.read_bytes()
+                body = _SPRITE_MEM_CACHE.get(fname)
+                if body is None:
+                    if not local_file.exists() or local_file.stat().st_size == 0:
+                        cache_dir.mkdir(parents=True, exist_ok=True)
+                        remote_url = f"{OPENFREEMAP_SPRITE_URL}@2x.{'json' if fname.endswith('.json') else 'png'}"
+                        req = urllib.request.Request(remote_url, headers={"User-Agent": "AntiJamSpoofStudio/1.0"})
+                        with urllib.request.urlopen(req, timeout=15) as resp:
+                            raw = resp.read()
+                        local_file.write_bytes(raw)
+                    body = local_file.read_bytes()
+                    _SPRITE_MEM_CACHE[fname] = body
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(body)))
@@ -6468,8 +6498,8 @@ class _StudioHandler(http.server.SimpleHTTPRequestHandler):
             try:
                 body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
                 bridge = _get_gnss_bridge(Path(self.directory))
-                result = bridge.evaluate_epoch(body)
-                self._send_json(result)
+                raw_json = bridge.evaluate_epoch_raw_json(body)
+                self._send_raw_json(raw_json)
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, status=400)
             return

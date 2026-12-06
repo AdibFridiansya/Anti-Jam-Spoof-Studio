@@ -9,12 +9,20 @@ from __future__ import annotations
 import json
 import math
 import os
+import threading
 import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
+
+# Thread-safe in-memory caches to eliminate repeated disk JSON parses & redundant API calls
+_MEM_LOCK = threading.Lock()
+_GNSS_MEM_CACHE: dict[str, Any] | None = None
+_WIND_GRID_MEM_CACHE: dict[str, Any] | None = None
+_POINT_WIND_MEM_CACHE: dict[tuple[float, float], tuple[float, dict[str, Any]]] = {}
+POINT_WIND_CACHE_TTL_S = 5 * 60  # 5 menit per sel 0.05 deg (~5 km)
 
 # STRICTLY GNSS OPERATIONAL CONSTELLATIONS ONLY
 GNSS_GROUPS: list[tuple[str, str]] = [
@@ -63,7 +71,19 @@ def _parse_tle_text(text: str, constellation: str) -> list[dict[str, Any]]:
 
 
 def get_gnss_tle_payload(cache_dir: Path, force_refresh: bool = False) -> dict[str, Any]:
-    """Ambil TLE satelit GNSS murni (GPS, GLONASS, Galileo, BeiDou) dengan disk cache offline."""
+    """Ambil TLE satelit GNSS murni (GPS, GLONASS, Galileo, BeiDou) dengan memory + disk cache."""
+    global _GNSS_MEM_CACHE
+    now = time.time()
+    if not force_refresh:
+        with _MEM_LOCK:
+            if (
+                _GNSS_MEM_CACHE
+                and isinstance(_GNSS_MEM_CACHE.get("satellites"), list)
+                and len(_GNSS_MEM_CACHE["satellites"]) > 20
+                and (now - float(_GNSS_MEM_CACHE.get("fetchedAt", 0))) < GNSS_CACHE_TTL_S
+            ):
+                return _GNSS_MEM_CACHE
+
     cache_dir.mkdir(parents=True, exist_ok=True)
     cache_file = cache_dir / "gnss_tle_cache.json"
 
@@ -74,7 +94,6 @@ def get_gnss_tle_payload(cache_dir: Path, force_refresh: bool = False) -> dict[s
         except Exception:
             cached = None
 
-    now = time.time()
     if (
         not force_refresh
         and cached
@@ -83,6 +102,8 @@ def get_gnss_tle_payload(cache_dir: Path, force_refresh: bool = False) -> dict[s
         and (now - float(cached.get("fetchedAt", 0))) < GNSS_CACHE_TTL_S
     ):
         cached["source"] = "cache"
+        with _MEM_LOCK:
+            _GNSS_MEM_CACHE = cached
         return cached
 
     def fetch_group(item: tuple[str, str]) -> list[dict[str, Any]]:
@@ -128,6 +149,8 @@ def get_gnss_tle_payload(cache_dir: Path, force_refresh: bool = False) -> dict[s
         cache_file.write_text(json.dumps(payload), encoding="utf-8")
     except Exception:
         pass
+    with _MEM_LOCK:
+        _GNSS_MEM_CACHE = payload
     return payload
 
 
@@ -138,7 +161,18 @@ def _deg_to_cardinal(deg: float) -> str:
 
 
 def get_global_wind_grid(cache_dir: Path, force_refresh: bool = False) -> dict[str, Any]:
-    """Ambil grid vektor angin global live dari Open-Meteo (batch) dengan disk cache."""
+    """Ambil grid vektor angin global live dari Open-Meteo (batch) dengan memory + disk cache."""
+    global _WIND_GRID_MEM_CACHE
+    now = time.time()
+    if not force_refresh:
+        with _MEM_LOCK:
+            if (
+                _WIND_GRID_MEM_CACHE
+                and _WIND_GRID_MEM_CACHE.get("u")
+                and (now - float(_WIND_GRID_MEM_CACHE.get("fetchedAt", 0))) < WIND_GRID_CACHE_TTL_S
+            ):
+                return _WIND_GRID_MEM_CACHE
+
     cache_dir.mkdir(parents=True, exist_ok=True)
     cache_file = cache_dir / "wind_grid_cache.json"
 
@@ -149,7 +183,6 @@ def get_global_wind_grid(cache_dir: Path, force_refresh: bool = False) -> dict[s
         except Exception:
             cached = None
 
-    now = time.time()
     if (
         not force_refresh
         and cached
@@ -157,6 +190,8 @@ def get_global_wind_grid(cache_dir: Path, force_refresh: bool = False) -> dict[s
         and (now - float(cached.get("fetchedAt", 0))) < WIND_GRID_CACHE_TTL_S
     ):
         cached["source"] = "cache"
+        with _MEM_LOCK:
+            _WIND_GRID_MEM_CACHE = cached
         return cached
 
     coords: list[tuple[int, int]] = [
@@ -222,14 +257,23 @@ def get_global_wind_grid(cache_dir: Path, force_refresh: bool = False) -> dict[s
         cache_file.write_text(json.dumps(payload), encoding="utf-8")
     except Exception:
         pass
+    with _MEM_LOCK:
+        _WIND_GRID_MEM_CACHE = payload
     return payload
 
 
 def get_point_wind(lat: float, lon: float) -> dict[str, Any]:
-    """Ambil data angin live presisi pada 1 titik koordinat WGS-84 (untuk HUD pusat peta)."""
+    """Ambil data angin live presisi pada 1 titik koordinat WGS-84 dengan spatial memory cache."""
     lat_c = max(-85.0, min(85.0, round(lat, 4)))
     lon_c = ((lon + 180.0) % 360.0) - 180.0
     lon_c = round(lon_c, 4)
+
+    cell_key = (round(lat_c / 0.05) * 0.05, round(lon_c / 0.05) * 0.05)
+    now = time.time()
+    with _MEM_LOCK:
+        hit = _POINT_WIND_MEM_CACHE.get(cell_key)
+        if hit and (now - hit[0]) < POINT_WIND_CACHE_TTL_S:
+            return hit[1]
 
     url = (
         "https://api.open-meteo.com/v1/forecast"
@@ -242,7 +286,7 @@ def get_point_wind(lat: float, lon: float) -> dict[str, Any]:
     spd_ms = float(cur.get("wind_speed_10m") or 0.0)
     gust_ms = float(cur.get("wind_gusts_10m") or 0.0)
     wdir = float(cur.get("wind_direction_10m") or 0.0)
-    return {
+    res = {
         "lat": lat_c,
         "lon": lon_c,
         "speedMs": round(spd_ms, 2),
@@ -253,6 +297,12 @@ def get_point_wind(lat: float, lon: float) -> dict[str, Any]:
         "obsTime": cur.get("time", ""),
         "source": "live-open-meteo",
     }
+    with _MEM_LOCK:
+        if len(_POINT_WIND_MEM_CACHE) > 128:
+            oldest_k = min(_POINT_WIND_MEM_CACHE, key=lambda k: _POINT_WIND_MEM_CACHE[k][0])
+            _POINT_WIND_MEM_CACHE.pop(oldest_k, None)
+        _POINT_WIND_MEM_CACHE[cell_key] = (now, res)
+    return res
 
 
 # =============================================================================
