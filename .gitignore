@@ -1,0 +1,15 @@
+# Runtime & WebView caches
+cache/
+
+# Compiled binaries
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Python bytecode & temp artifacts
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+Thumbs.db
