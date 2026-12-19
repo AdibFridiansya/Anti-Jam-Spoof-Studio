@@ -2,8 +2,9 @@
 
 Desktop 3D/2D INS/GNSS Anti-Jamming & Spoofing Navigation Simulator built with Python (`pywebview`), MapLibre GL JS, Three.js, and a native C++ `GNSSConstellation` bridge.
 
-## Companion C++ Repository
+## Companion Repositories
 - **Main C++ Firmware & Models:** [AdibFridiansya/Anti-Jamming-Spoofing](https://github.com/AdibFridiansya/Anti-Jamming-Spoofing)
+- **Jupyter Notebooks & Analysis:** [AdibFridiansya/Anti-Jam-Spoof-Notebooks](https://github.com/AdibFridiansya/Anti-Jam-Spoof-Notebooks)
 
 ## Project Structure
 - `app.py` — Desktop WebView2 application, local HTTP/API server, and UI
