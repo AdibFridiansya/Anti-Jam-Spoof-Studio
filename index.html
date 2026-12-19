@@ -5274,32 +5274,26 @@
 
     // Signal Sine Wave 3D, Satellite Coverage Footprint, GNSS Receiver HUD & Elevation Mask bindings
     const swGnssRays = document.getElementById("sw-gnss-rays");
-    const hudBtnRays = document.getElementById("hud-btn-rays");
     let gnssRaysOn = false;
     function setGnssRaysUi(next) {
       gnssRaysOn = !!next;
       if (swGnssRays) swGnssRays.classList.toggle("on", gnssRaysOn);
-      if (hudBtnRays) hudBtnRays.classList.toggle("active", gnssRaysOn);
       if (window.__drone3d && typeof window.__drone3d.setSignalRaysEnabled === "function") {
         window.__drone3d.setSignalRaysEnabled(gnssRaysOn);
       }
     }
     if (swGnssRays) swGnssRays.addEventListener("click", () => setGnssRaysUi(!gnssRaysOn));
-    if (hudBtnRays) hudBtnRays.addEventListener("click", () => setGnssRaysUi(!gnssRaysOn));
 
     const swGnssFp = document.getElementById("sw-gnss-footprint");
-    const hudBtnFp = document.getElementById("hud-btn-fp");
     let gnssFpOn = false;
     function setGnssFootprintUi(next) {
       gnssFpOn = !!next;
       if (swGnssFp) swGnssFp.classList.toggle("on", gnssFpOn);
-      if (hudBtnFp) hudBtnFp.classList.toggle("active", gnssFpOn);
       if (window.__liveLayers && typeof window.__liveLayers.setFootprintsEnabled === "function") {
         window.__liveLayers.setFootprintsEnabled(gnssFpOn);
       }
     }
     if (swGnssFp) swGnssFp.addEventListener("click", () => setGnssFootprintUi(!gnssFpOn));
-    if (hudBtnFp) hudBtnFp.addEventListener("click", () => setGnssFootprintUi(!gnssFpOn));
 
     const swGnssHud = document.getElementById("sw-gnss-hud");
 

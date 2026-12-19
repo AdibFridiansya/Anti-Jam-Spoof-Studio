@@ -2839,38 +2839,37 @@
             slot.lblMesh.material.needsUpdate = true;
           }
 
-          // Stable base box for screen-space anti-overlap (100% invariant when hovering/selecting!)
-          const baseHalfH = 10.5;
-          const baseHalfW = Math.max(26, ((ch.name || "").length + (isNlos ? 7 : 0)) * 4.8 + 14);
-          const stepY = baseHalfH * 2 + 5;
-          let nudgeY = 0;
-          for (const mult of [0, -1, 1, -2, 2, -3, 3, -4, 4]) {
-            const cy = p0[1] + mult * stepY;
-            const cx = p0[0];
+          // Stable base box for exact post-projection screen-space anti-overlap (100% invariant on hover/select!)
+          const baseHalfH = 11.5;
+          const baseHalfW = Math.max(28, ((ch.name || "").length + (isNlos ? 7 : 0)) * 5.0 + 16);
+          const stepY = baseHalfH * 2 + 6;
+          let fx = ax, fy = ay, fz = az;
+          let finalP0 = p0;
+          for (const mult of [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6]) {
+            const wNudge = -(mult * stepY) / pxPerM;
+            const cx3 = ax + upX * wNudge;
+            const cy3 = ay + upY * wNudge;
+            const cz3 = az + upZ * wNudge;
+            const candP0 = mult === 0 ? p0 : projectLocal(cx3, cy3, cz3);
+            if (!candP0) continue;
             let overlaps = false;
             for (let b = 0; b < placedLabelBoxes.length; b++) {
               const box = placedLabelBoxes[b];
               if (
-                Math.abs(cx - box.cx) < baseHalfW + box.hw + 4 &&
-                Math.abs(cy - box.cy) < baseHalfH + box.hh + 3
+                Math.abs(candP0[0] - box.cx) < baseHalfW + box.hw + 6 &&
+                Math.abs(candP0[1] - box.cy) < baseHalfH + box.hh + 4
               ) {
                 overlaps = true;
                 break;
               }
             }
             if (!overlaps) {
-              nudgeY = mult * stepY;
+              fx = cx3; fy = cy3; fz = cz3;
+              finalP0 = candP0;
               break;
             }
           }
-          placedLabelBoxes.push({ cx: p0[0], cy: p0[1] + nudgeY, hw: baseHalfW, hh: baseHalfH });
-
-          // Shift 3D billboard along camera screen-up so visual mesh & hitbox match 1:1 with zero overlap
-          const worldNudge = -nudgeY / pxPerM;
-          const fx = ax + upX * worldNudge;
-          const fy = ay + upY * worldNudge;
-          const fz = az + upZ * worldNudge;
-          const finalP0 = nudgeY !== 0 ? (projectLocal(fx, fy, fz) || [p0[0], p0[1] + nudgeY]) : p0;
+          placedLabelBoxes.push({ cx: finalP0[0], cy: finalP0[1], hw: baseHalfW, hh: baseHalfH });
 
           const basePx = isHighlight ? 20 : 17;
           const targetPx = basePx * curHScale;
