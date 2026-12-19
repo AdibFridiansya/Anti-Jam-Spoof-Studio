@@ -1,6 +1,6 @@
 """
 Persistent C++ GNSSConstellation bridge manager for Anti Jam-Spoof Studio.
-Calls studio/gnss_bridge.exe (compiled directly from model/Spoof/GNSSConstellation.cpp
+Calls studio/gnss_bridge_v2.exe (compiled directly from model/GNSSConstellation.cpp
 and model/Jam/*.cpp) over stdin/stdout with < 1 ms per-epoch latency.
 """
 

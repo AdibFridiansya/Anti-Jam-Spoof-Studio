@@ -1,6 +1,6 @@
 /*
  * Persistent Native C++ Bridge for Anti Jam-Spoof Studio
- * Directly executes model/Spoof/GNSSConstellation.cpp + model/Jam modules (Groves & Kaplan equations)
+ * Directly executes model/GNSSConstellation.cpp + model/Jam modules (Groves & Kaplan equations)
  * over stdin/stdout line protocol with sub-millisecond latency per epoch.
  */
 #include "GNSSConstellation.h"
