@@ -2046,6 +2046,812 @@
     white-space: nowrap;
   }
 
+  /* =========================================================================
+     FALCO-INSPIRED HOME TOP BAR (Brand + Search, Notification Bell + Ops Pill)
+     ========================================================================= */
+  #home-top-left,
+  #home-top-right {
+    display: none;
+    position: fixed;
+    top: 16px;
+    z-index: 9998;
+    align-items: center;
+    gap: 10px;
+    user-select: none;
+    transition: right 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #home-top-left {
+    left: 18px;
+  }
+  #home-top-right {
+    right: 18px;
+  }
+  body.app-entered:not(.mission-active) #home-top-left,
+  body.app-entered:not(.mission-active) #home-top-right {
+    display: flex;
+  }
+  body.app-entered.theme-light.home-panel-docked:not(.mission-active) #home-top-right {
+    right: calc(var(--home-active-right) + 18px);
+  }
+  .home-brand-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 6px 4px 2px;
+    color: #F8F7F4;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.48);
+  }
+  .home-brand-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: linear-gradient(145deg, #F8F7F4 0%, #E7E5E4 100%);
+    color: #141513;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+    flex-shrink: 0;
+  }
+  .home-brand-icon svg {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+  }
+  #home-search-wrap {
+    position: relative;
+    width: clamp(200px, 22vw, 290px);
+  }
+  #home-search-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 9999px;
+    background: rgba(18, 20, 18, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(20px) saturate(145%);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: border-color 0.16s ease, background 0.16s ease;
+  }
+  #home-search-pill:focus-within {
+    border-color: rgba(241, 106, 54, 0.62);
+    background: rgba(18, 20, 18, 0.72);
+  }
+  #home-search-pill svg {
+    width: 14px;
+    height: 14px;
+    stroke: rgba(235, 230, 220, 0.62);
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    flex-shrink: 0;
+  }
+  #home-search-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #F8F7F4;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  #home-search-input::placeholder {
+    color: rgba(235, 230, 220, 0.48);
+  }
+  #home-search-results {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 8px);
+    max-height: 268px;
+    overflow-y: auto;
+    padding: 6px;
+    border-radius: 18px;
+    background: rgba(18, 20, 18, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    z-index: 10010;
+  }
+  #home-search-results.visible {
+    display: block;
+    animation: mpGlassPop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .hsr-item {
+    appearance: none;
+    border: none;
+    background: transparent;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: #F8F7F4;
+    font-family: inherit;
+    font-size: 11.5px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.14s ease;
+  }
+  .hsr-item:hover {
+    background: rgba(255, 255, 255, 0.10);
+  }
+  .hsr-title {
+    font-weight: 600;
+    color: #F8F7F4;
+  }
+  .hsr-sub {
+    font-size: 10px;
+    color: rgba(235, 230, 220, 0.56);
+    margin-top: 1px;
+  }
+  .hsr-tag {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(241, 106, 54, 0.18);
+    color: #FF8B54;
+    flex-shrink: 0;
+  }
+  .hsr-empty {
+    padding: 12px 10px;
+    font-size: 11px;
+    color: rgba(235, 230, 220, 0.54);
+    text-align: center;
+  }
+
+  #home-notif-wrap {
+    position: relative;
+  }
+  #home-notif-btn {
+    position: relative;
+    appearance: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(18, 20, 18, 0.58);
+    backdrop-filter: blur(20px) saturate(145%);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+    color: #F8F7F4;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+  }
+  #home-notif-btn:hover,
+  #home-notif-btn.open {
+    background: rgba(28, 30, 27, 0.78);
+    border-color: rgba(241, 106, 54, 0.52);
+    transform: scale(1.04);
+  }
+  #home-notif-btn svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  #home-notif-dot {
+    display: none;
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #F16A36;
+    box-shadow: 0 0 8px #F16A36, 0 0 0 1.5px rgba(18, 20, 18, 0.85);
+  }
+  #home-notif-dot.unread {
+    display: block;
+  }
+  #home-notif-popover {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 10px);
+    width: 288px;
+    border-radius: 20px;
+    background: rgba(18, 20, 18, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    box-shadow: 0 24px 52px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    color: #F8F7F4;
+    padding: 12px;
+    z-index: 10010;
+  }
+  #home-notif-popover.visible {
+    display: block;
+    animation: mpGlassPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .hn-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    padding: 0 2px;
+  }
+  .hn-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #F8F7F4;
+  }
+  #home-notif-markread {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #FF8B54;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 6px;
+  }
+  #home-notif-markread:hover {
+    background: rgba(241, 106, 54, 0.14);
+  }
+  .feed-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+  .feed-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 7px 8px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .feed-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #F8F7F4;
+    background: rgba(241, 106, 54, 0.22);
+    border: 1px solid rgba(241, 106, 54, 0.34);
+  }
+  .feed-avatar.gnss { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.24); }
+  .feed-avatar.wind { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.30); color: #BAE6FD; }
+  .feed-avatar.ok { background: rgba(34, 197, 94, 0.18); border-color: rgba(34, 197, 94, 0.32); color: #BBF7D0; }
+  .feed-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .feed-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .feed-name {
+    font-size: 11.2px;
+    font-weight: 700;
+    color: #F8F7F4;
+  }
+  .feed-time {
+    font-size: 9.5px;
+    color: rgba(235, 230, 220, 0.46);
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .feed-msg {
+    font-size: 10.5px;
+    color: rgba(235, 230, 220, 0.68);
+    line-height: 1.32;
+    margin-top: 1px;
+  }
+
+  #home-ops-pill {
+    appearance: none;
+    height: 36px;
+    padding: 0 11px 0 5px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(18, 20, 18, 0.58);
+    backdrop-filter: blur(20px) saturate(145%);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+    color: #F8F7F4;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: background 0.16s ease, border-color 0.16s ease;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  #home-ops-pill:hover {
+    background: rgba(28, 30, 27, 0.78);
+    border-color: rgba(241, 106, 54, 0.48);
+  }
+  .home-ops-avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #F16A36 0%, #DF521E 100%);
+    color: #FFFFFF;
+    font-size: 10px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 10px rgba(241, 106, 54, 0.38);
+    flex-shrink: 0;
+  }
+  .home-ops-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.15;
+  }
+  .home-ops-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: #F8F7F4;
+  }
+  #home-ops-sub {
+    font-size: 9.2px;
+    font-weight: 500;
+    color: rgba(235, 230, 220, 0.56);
+  }
+  #home-ops-pill svg {
+    width: 12px;
+    height: 12px;
+    stroke: rgba(235, 230, 220, 0.62);
+    fill: none;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Dark-Mode-only 4-segment SV channel slot meter inside #home-card-gnss */
+  .gnss-slot-meter {
+    display: none;
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .gnss-slot-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(235, 230, 220, 0.68);
+    margin-bottom: 6px;
+  }
+  .gnss-slot-head strong {
+    color: #F8F7F4;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .gnss-slot-bars {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .gnss-slot-seg {
+    height: 9px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+  }
+  .gnss-slot-seg > span {
+    display: block;
+    height: 100%;
+    width: 0%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #F16A36 0%, #FF9458 100%);
+    box-shadow: 0 0 8px rgba(241, 106, 54, 0.45);
+    transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Light Mode adaptation for the new top bar ONLY (keeps all existing Light Mode UI untouched!) */
+  body.theme-light:not(.mission-active) .home-brand-lockup {
+    color: #1C1917;
+    text-shadow: 0 1px 10px rgba(252, 248, 240, 0.85);
+  }
+  body.theme-light:not(.mission-active) .home-brand-icon {
+    background: #1C1917;
+    color: #FCF9F4;
+  }
+  body.theme-light:not(.mission-active) #home-search-pill,
+  body.theme-light:not(.mission-active) #home-notif-btn,
+  body.theme-light:not(.mission-active) #home-ops-pill {
+    background: rgba(255, 252, 248, 0.72);
+    border-color: rgba(255, 255, 255, 0.86);
+    color: #1C1917;
+    box-shadow: 0 8px 22px rgba(28, 22, 18, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+  body.theme-light:not(.mission-active) #home-search-pill svg,
+  body.theme-light:not(.mission-active) #home-ops-pill svg {
+    stroke: #78716C;
+  }
+  body.theme-light:not(.mission-active) #home-search-input {
+    color: #1C1917;
+  }
+  body.theme-light:not(.mission-active) #home-search-input::placeholder {
+    color: #78716C;
+  }
+  body.theme-light:not(.mission-active) .home-ops-name {
+    color: #1C1917;
+  }
+  body.theme-light:not(.mission-active) #home-ops-sub {
+    color: #78716C;
+  }
+  body.theme-light:not(.mission-active) #home-search-results,
+  body.theme-light:not(.mission-active) #home-notif-popover {
+    background: rgba(255, 252, 248, 0.94);
+    border-color: rgba(255, 255, 255, 0.90);
+    color: #1C1917;
+    box-shadow: 0 18px 42px rgba(28, 22, 18, 0.16);
+  }
+  body.theme-light:not(.mission-active) .hn-title,
+  body.theme-light:not(.mission-active) .hsr-title,
+  body.theme-light:not(.mission-active) .feed-name {
+    color: #1C1917;
+  }
+  body.theme-light:not(.mission-active) .hsr-sub,
+  body.theme-light:not(.mission-active) .hsr-empty,
+  body.theme-light:not(.mission-active) .feed-msg,
+  body.theme-light:not(.mission-active) .feed-time {
+    color: #78716C;
+  }
+  body.theme-light:not(.mission-active) .hsr-item:hover {
+    background: rgba(241, 106, 54, 0.10);
+  }
+  body.theme-light:not(.mission-active) .feed-item {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(28, 22, 18, 0.08);
+  }
+  body.theme-light:not(.mission-active) .feed-avatar {
+    color: #9A3412;
+  }
+  body.theme-light:not(.mission-active) .feed-avatar.gnss {
+    color: #1C1917;
+    background: rgba(28, 22, 18, 0.08);
+    border-color: rgba(28, 22, 18, 0.14);
+  }
+  body.theme-light:not(.mission-active) .feed-avatar.wind {
+    color: #0369A1;
+  }
+  body.theme-light:not(.mission-active) .feed-avatar.ok {
+    color: #15803D;
+  }
+
+  /* =========================================================================
+     FALCO SMOKED DARK LIQUID GLASS THEME (HOME 3D DARK MODE ONLY!)
+     Strictly scoped to body.theme-dark:not(.mission-active) — zero impact on
+     Light Mode or Mission Planner!
+     ========================================================================= */
+  /* Keep live 3D globe & wind FULL-BLEED behind smoked glass docked panel */
+  body.app-entered.theme-dark.home-panel-docked:not(.mission-active) #pymaplibregl,
+  body.app-entered.theme-dark.home-panel-docked:not(.mission-active) #wind-canvas {
+    width: 100vw !important;
+    right: 0 !important;
+    border-radius: 0 !important;
+  }
+  body.theme-dark:not(.mission-active) .gnss-slot-meter {
+    display: block;
+  }
+
+  /* Floating Smoked Capsule Left Dock */
+  body.theme-dark:not(.mission-active) #side-glass-dock {
+    left: 18px;
+    width: 56px;
+    height: auto;
+    padding: 8px;
+    gap: 8px;
+    border-radius: 999px;
+    background: rgba(18, 20, 18, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    pointer-events: auto;
+  }
+  body.theme-dark:not(.mission-active) #side-dock-glass,
+  body.theme-dark:not(.mission-active) #side-dock-rim {
+    display: none;
+  }
+  body.theme-dark:not(.mission-active) .dock-btn {
+    width: 40px;
+    height: 40px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: rgba(248, 247, 244, 0.84);
+    box-shadow: none;
+  }
+  body.theme-dark:not(.mission-active) .dock-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  }
+  body.theme-dark:not(.mission-active) .dock-btn.open {
+    background: #F8F7F4;
+    border-color: #FFFFFF;
+    color: #141513;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.40);
+  }
+  body.theme-dark:not(.mission-active) .dock-btn.locked {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.05);
+    color: rgba(235, 230, 220, 0.34);
+  }
+  body.theme-dark:not(.mission-active) .dock-btn::after {
+    left: 52px;
+    background: rgba(16, 18, 16, 0.90);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #F8F7F4;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Smoked Dark Liquid Glass Popover, Panel Button, Menu & Playback Bar */
+  body.theme-dark:not(.mission-active) #dock-popover {
+    left: 86px;
+    background: rgba(18, 20, 18, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    box-shadow: 0 24px 52px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    color: #F8F7F4;
+  }
+  body.theme-dark:not(.mission-active) .pop-row {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+  body.theme-dark:not(.mission-active) .pop-title,
+  body.theme-dark:not(.mission-active) .wind-metric-val {
+    color: #F8F7F4;
+  }
+  body.theme-dark:not(.mission-active) .pop-sub,
+  body.theme-dark:not(.mission-active) .wind-metric-lbl {
+    color: rgba(235, 230, 220, 0.56);
+  }
+  body.theme-dark:not(.mission-active) .ios-switch {
+    background: rgba(255, 255, 255, 0.16);
+  }
+  body.theme-dark:not(.mission-active) .ios-switch.on {
+    background: #F16A36;
+  }
+  body.theme-dark:not(.mission-active) .chip-btn {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgba(248, 247, 244, 0.86);
+  }
+  body.theme-dark:not(.mission-active) .chip-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+  }
+  body.theme-dark:not(.mission-active) .chip-btn.active {
+    background: #F16A36;
+    border-color: rgba(255, 174, 130, 0.45);
+    color: #FFFFFF;
+    box-shadow: 0 0 12px rgba(241, 106, 54, 0.35);
+  }
+  body.theme-dark:not(.mission-active) .wind-metric-box {
+    background: rgba(255, 255, 255, 0.055);
+    border-color: rgba(255, 255, 255, 0.09);
+  }
+  body.theme-dark:not(.mission-active) #inp-google-key {
+    background: rgba(255, 255, 255, 0.07) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: #F8F7F4 !important;
+  }
+
+  body.theme-dark:not(.mission-active) #home-panel-btn,
+  body.theme-dark:not(.mission-active) #home-panel-menu {
+    background: rgba(18, 20, 18, 0.66);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    color: #F8F7F4;
+  }
+  body.theme-dark:not(.mission-active) #home-panel-btn:hover {
+    background: rgba(28, 30, 27, 0.78);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+  body.theme-dark:not(.mission-active) #home-panel-btn.open {
+    border-color: rgba(241, 106, 54, 0.56);
+    color: #FF9562;
+  }
+  body.theme-dark:not(.mission-active) #home-panel-menu .mp-pm-head,
+  body.theme-dark:not(.mission-active) #home-panel-menu .mp-pm-sub {
+    color: rgba(235, 230, 220, 0.54);
+  }
+  body.theme-dark:not(.mission-active) #home-panel-menu .mp-pm-label,
+  body.theme-dark:not(.mission-active) #home-panel-menu .mp-pm-subitem {
+    color: #F8F7F4;
+  }
+  body.theme-dark:not(.mission-active) #home-panel-menu .mp-pm-item:hover,
+  body.theme-dark:not(.mission-active) #home-panel-menu .mp-pm-subitem:hover,
+  body.theme-dark:not(.mission-active) #home-panel-menu .mp-pm-expand:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  body.theme-dark:not(.mission-active) #home-panel-menu .mp-pm-expand {
+    color: rgba(235, 230, 220, 0.62);
+  }
+  body.theme-dark:not(.mission-active) #home-panel-menu .mp-pm-check,
+  body.theme-dark:not(.mission-active) #home-panel-menu .mp-pm-subcheck {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.20);
+  }
+
+  /* Smoked Dark Liquid Glass Studio Panel (#home-sidebar) */
+  body.theme-dark:not(.mission-active) #home-sidebar {
+    background:
+      radial-gradient(ellipse 95% 42% at 92% 4%, rgba(241, 106, 54, 0.14) 0%, rgba(241, 106, 54, 0) 68%),
+      linear-gradient(170deg, rgba(20, 22, 19, 0.72) 0%, rgba(14, 16, 14, 0.78) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    box-shadow: 0 26px 56px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    color: #F8F7F4;
+    border-radius: 24px;
+  }
+  body.theme-dark:not(.mission-active) #home-sidebar:not(.floating) {
+    top: 66px;
+    right: 14px;
+    bottom: 14px;
+    width: calc(var(--home-side-w) - 22px);
+  }
+  body.theme-dark:not(.mission-active) #home-resize-sidebar {
+    top: 66px;
+    bottom: 14px;
+    right: calc(var(--home-side-w) - 2px);
+  }
+  body.theme-dark:not(.mission-active) #home-resize-sidebar::after {
+    background: rgba(255, 255, 255, 0.28);
+  }
+  body.theme-dark:not(.mission-active) .home-side-header {
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom-color: rgba(255, 255, 255, 0.09);
+  }
+  body.theme-dark:not(.mission-active) .home-side-title,
+  body.theme-dark:not(.mission-active) .home-ctrl-lbl,
+  body.theme-dark:not(.mission-active) .gnss-dop-val,
+  body.theme-dark:not(.mission-active) .gnss-stat-row strong,
+  body.theme-dark:not(.mission-active) .gnss-const-cnt,
+  body.theme-dark:not(.mission-active) .ekf-sub-head {
+    color: #F8F7F4;
+  }
+  body.theme-dark:not(.mission-active) .home-side-scroll::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  body.theme-dark:not(.mission-active) .home-hdr-btn {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgba(248, 247, 244, 0.78);
+  }
+  body.theme-dark:not(.mission-active) .home-hdr-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+  }
+  body.theme-dark:not(.mission-active) .home-card {
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 18px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  }
+  body.theme-dark:not(.mission-active) .home-card-title,
+  body.theme-dark:not(.mission-active) .home-ctrl-sub,
+  body.theme-dark:not(.mission-active) .gnss-dop-lbl,
+  body.theme-dark:not(.mission-active) .gnss-hud-stats,
+  body.theme-dark:not(.mission-active) .gnss-const-name,
+  body.theme-dark:not(.mission-active) .ekf-card-meta-line,
+  body.theme-dark:not(.mission-active) .ekf-panel-legend,
+  body.theme-dark:not(.mission-active) .ekf-leg-dot,
+  body.theme-dark:not(.mission-active) .ekf-leg-line,
+  body.theme-dark:not(.mission-active) .ekf-sub-head span {
+    color: rgba(235, 230, 220, 0.58);
+  }
+  body.theme-dark:not(.mission-active) .home-card-close {
+    color: rgba(235, 230, 220, 0.45);
+  }
+  body.theme-dark:not(.mission-active) .home-ctrl-row {
+    border-top-color: rgba(255, 255, 255, 0.08);
+  }
+  body.theme-dark:not(.mission-active) .gnss-dop-box,
+  body.theme-dark:not(.mission-active) .gnss-const-pill {
+    background: rgba(255, 255, 255, 0.055);
+    border-color: rgba(255, 255, 255, 0.10);
+    color: #F8F7F4;
+  }
+  body.theme-dark:not(.mission-active) .gnss-fix-badge,
+  body.theme-dark:not(.mission-active) .ekf-status-chip {
+    background: rgba(241, 106, 54, 0.18);
+    border-color: rgba(241, 106, 54, 0.40);
+    color: #FF8B54;
+  }
+  body.theme-dark:not(.mission-active) .gnss-fix-badge.nofix {
+    background: rgba(239, 68, 68, 0.20);
+    border-color: rgba(239, 68, 68, 0.42);
+    color: #FCA5A5;
+  }
+  body.theme-dark:not(.mission-active) #gnss-skyplot {
+    background: rgba(10, 12, 11, 0.80);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+  body.theme-dark:not(.mission-active) #sim-control-bar {
+    background: rgba(18, 20, 18, 0.66);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(22px) saturate(145%);
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    color: #F8F7F4;
+  }
+  body.theme-dark:not(.mission-active) .sim-telem-strip {
+    color: rgba(235, 230, 220, 0.78);
+  }
+  body.theme-dark:not(.mission-active) .sim-src-badge {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgba(235, 230, 220, 0.76);
+  }
+  body.theme-dark:not(.mission-active) .sim-prog-rail {
+    background: rgba(255, 255, 255, 0.14);
+  }
+  body.theme-dark:not(.mission-active) .sim-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #F8F7F4;
+    box-shadow: none;
+  }
+  body.theme-dark:not(.mission-active) .sim-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.16);
+  }
+  body.theme-dark:not(.mission-active) .sim-btn-start {
+    background: linear-gradient(180deg, #F16A36 0%, #DF521E 100%);
+    border-color: rgba(255, 196, 158, 0.36);
+    color: #FFFFFF;
+    box-shadow: 0 4px 16px rgba(241, 106, 54, 0.42);
+  }
+  body.theme-dark:not(.mission-active) .sim-btn-end {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: rgba(239, 68, 68, 0.36);
+    color: #FCA5A5;
+  }
+  body.theme-dark:not(.mission-active) .sim-btn-speed {
+    color: #FF9562;
+  }
+  body.theme-dark:not(.mission-active) #sim-stat-time:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #FF9562;
+  }
+
   /* Left-edge drag-to-resize handle (1:1 match with #mp-resize-sidebar!) */
   #home-resize-sidebar {
     display: none;
@@ -3320,6 +4126,50 @@
 <div id="sat-detail-card"></div>
 <div id="sat-hover-card" aria-hidden="true"></div>
 
+<!-- Falco-inspired Home Top Bar (Brand + Search Left, Notification Bell + Ops/Theme Pill Right) -->
+<div id="home-top-left" aria-label="Brand and Search">
+  <div class="home-brand-lockup">
+    <span class="home-brand-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 2L3 7l9 4 9-4-9-5zm0 7l-6-2.7V13c0 4.2 3.1 7.6 6 9 2.9-1.4 6-4.8 6-9V6.3L12 9z"/></svg>
+    </span>
+    <span>Studio</span>
+  </div>
+  <div id="home-search-wrap">
+    <div id="home-search-pill">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+      <input id="home-search-input" type="search" placeholder="Search satellites, coords, panels..." autocomplete="off" spellcheck="false" />
+    </div>
+    <div id="home-search-results" role="listbox" aria-label="Search Results"></div>
+  </div>
+</div>
+
+<div id="home-top-right" aria-label="Alerts and Theme">
+  <div id="home-notif-wrap">
+    <button id="home-notif-btn" type="button" aria-label="System Alerts" aria-expanded="false" title="Recent Alerts">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+      </svg>
+      <span id="home-notif-dot" class="unread" aria-hidden="true"></span>
+    </button>
+    <div id="home-notif-popover" role="dialog" aria-label="Recent Alerts">
+      <div class="hn-head">
+        <span class="hn-title">Recent Alerts</span>
+        <button id="home-notif-markread" type="button">Mark read</button>
+      </div>
+      <div id="home-notif-list" class="feed-list"></div>
+    </div>
+  </div>
+  <button id="home-ops-pill" type="button" title="Click to toggle Dark 3D / Light 3D">
+    <span class="home-ops-avatar" aria-hidden="true">AS</span>
+    <span class="home-ops-text">
+      <span class="home-ops-name">Flight Ops</span>
+      <span id="home-ops-sub">Dark 3D &middot; INS/GNSS</span>
+    </span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+  </button>
+</div>
+
 <!-- Home 3D iPhone Liquid Glass "Panel" Switcher (bottom-right of 3D viewport) -->
 <div id="home-panel-wrap">
   <div id="home-panel-menu" role="menu" aria-label="Home 3D Panels">
@@ -3394,6 +4244,15 @@
       <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:vD"><span>Velocity vD</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
       <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:height"><span>Height (Alt)</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
     </div>
+    <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="feed">
+      <div>
+        <div class="mp-pm-label">System Alerts</div>
+        <div class="mp-pm-sub">Live GNSS, Wind &amp; Mission feed</div>
+      </div>
+      <span class="mp-pm-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      </span>
+    </button>
   </div>
   <button id="home-panel-btn" type="button" aria-haspopup="true" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -3464,6 +4323,18 @@
           </div>
         </div>
         <div id="gnss-sel-box"></div>
+        <div class="gnss-slot-meter" aria-label="Tracked SV Channel Utilization">
+          <div class="gnss-slot-head">
+            <span>Channels filled <strong id="gnss-slot-ratio">0/16</strong></span>
+            <strong id="gnss-slot-pct">0%</strong>
+          </div>
+          <div class="gnss-slot-bars">
+            <div class="gnss-slot-seg"><span id="gnss-seg-0"></span></div>
+            <div class="gnss-slot-seg"><span id="gnss-seg-1"></span></div>
+            <div class="gnss-slot-seg"><span id="gnss-seg-2"></span></div>
+            <div class="gnss-slot-seg"><span id="gnss-seg-3"></span></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -3593,6 +4464,18 @@
           <canvas class="ekf-sub-canvas" data-ekf-grp="gnss" data-ekf-kind="height"></canvas>
         </div>
       </div>
+    </section>
+
+    <!-- Card 5: System Alerts Feed (Falco Recent Messages style inside Studio Panel) -->
+    <section class="home-card" id="home-card-feed" data-home-card="feed">
+      <div class="home-card-head" title="Drag to reorder card">
+        <span class="home-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="home-card-title">System Alerts</span>
+        </span>
+        <button class="home-card-close" type="button" data-home-card-close="feed" aria-label="Hide System Alerts">&times;</button>
+      </div>
+      <div id="home-feed-list" class="feed-list"></div>
     </section>
   </div>
   <div id="home-float-resizer" title="Drag to resize panel"></div>
@@ -4086,7 +4969,7 @@
 <script src="./assets/ekf_charts.js"></script>
 <script>
 (() => {
-  document.body.classList.add("intro-active");
+  document.body.classList.add("intro-active", "theme-dark");
   // --- 1) 3D Celestial Sphere Starfield (ikut berputar realistis sesuai rotasi kamera Bumi) ---
   // Berjalan hanya saat ruang angkasa terlihat (zoom < 7) & kamera bergerak (< 0.2 ms/frame, 0 VRAM)
   const starCanvas = document.getElementById("starfield");
@@ -5317,6 +6200,16 @@
       currentMode = targetMode;
       document.body.classList.toggle("theme-dark", targetMode === "dark");
       document.body.classList.toggle("theme-light", targetMode === "light");
+      const opsSubEl = document.getElementById("home-ops-sub");
+      if (opsSubEl) {
+        opsSubEl.textContent = targetMode === "dark" ? "Dark 3D · INS/GNSS" : "Light 3D · INS/GNSS";
+      }
+      if (window.__ekfCharts && typeof window.__ekfCharts.redraw === "function") {
+        window.__ekfCharts.redraw();
+      }
+      if (typeof scheduleHomeMapResize === "function") {
+        scheduleHomeMapResize();
+      }
     } catch (err) {
       console.error("Gagal mengganti mode Navigation 3D:", err);
       setActiveButtons(currentMode || "dark", false);
@@ -5637,13 +6530,14 @@
       signal: false,
       playback: false,
       ekf: false,
-      gnssGraph: false
+      gnssGraph: false,
+      feed: false
     };
     const homeSubState = {
       ekf: { map: true, vN: true, vE: true, vD: true, height: true },
       gnss: { map: true, vN: true, vE: true, vD: true, height: true }
     };
-    const HOME_SIDEBAR_KEYS = ["gnss", "signal", "ekf", "gnssGraph"];
+    const HOME_SIDEBAR_KEYS = ["gnss", "signal", "ekf", "gnssGraph", "feed"];
     let homePanelFloating = false;
     let homeDockWidthPx = 312;
     let homeUserResized = false;
@@ -6328,6 +7222,23 @@
       if (ephEl) ephEl.textContent = d.fix3d && Number.isFinite(d.ephTotal) ? `±${Number(d.ephTotal).toFixed(2)} m` : "—";
       const epvEl = document.getElementById("hud-epv");
       if (epvEl) epvEl.textContent = d.fix3d && Number.isFinite(d.epvTotal) ? `±${Number(d.epvTotal).toFixed(2)} m` : "—";
+      // Update Falco-style 4-segment SV channel slot meter (visible in Dark Mode)
+      const lockedCnt = Number(d.locked) || 0;
+      const maxChBtn = document.querySelector("[data-gnss-maxch].active");
+      const maxChRaw = maxChBtn ? parseInt(maxChBtn.getAttribute("data-gnss-maxch") || "16", 10) : 16;
+      const cap = maxChRaw > 0 ? maxChRaw : Math.max(lockedCnt, (Number(d.visible) || 16));
+      const ratioPct = cap > 0 ? Math.max(0, Math.min(100, Math.round((lockedCnt / cap) * 100))) : 0;
+      const ratioEl = document.getElementById("gnss-slot-ratio");
+      if (ratioEl) ratioEl.textContent = `${lockedCnt}/${cap}`;
+      const pctEl = document.getElementById("gnss-slot-pct");
+      if (pctEl) pctEl.textContent = `${ratioPct}%`;
+      for (let i = 0; i < 4; i++) {
+        const segEl = document.getElementById(`gnss-seg-${i}`);
+        if (segEl) {
+          const fill = Math.max(0, Math.min(100, (ratioPct - i * 25) * 4));
+          segEl.style.width = `${fill}%`;
+        }
+      }
       drawGnssSkyplot(d.channels || []);
 
       if (selectedHudNorad && Array.isArray(d.channels)) {
@@ -6345,7 +7256,216 @@
       const d = ev.detail || {};
       lastGnssSolDetail = d;
       if (homePanelState.gnss) renderGnssHud(d);
+      if (typeof onAlertGnss === "function") onAlertGnss(d);
     });
+
+    // =========================================================================
+    // FALCO TOP BAR: Search Bar, Live Notification Feed & Theme Pill
+    // =========================================================================
+    const alertsFeed = [];
+    let lastAlertFix = null;
+    let lastWindAlertTs = 0;
+    function nowClockShort() {
+      const dt = new Date();
+      return `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+    }
+    function renderAlertFeeds() {
+      const html = alertsFeed.length
+        ? alertsFeed.map((a) => `
+          <div class="feed-item">
+            <span class="feed-avatar ${a.kind}">${a.code}</span>
+            <div class="feed-body">
+              <div class="feed-row"><span class="feed-name">${a.title}</span><span class="feed-time">${a.time}</span></div>
+              <div class="feed-msg">${a.msg}</div>
+            </div>
+          </div>`).join("")
+        : `<div class="hsr-empty">No telemetry alerts yet</div>`;
+      const notifList = document.getElementById("home-notif-list");
+      const cardList = document.getElementById("home-feed-list");
+      if (notifList) notifList.innerHTML = html;
+      if (cardList) cardList.innerHTML = html;
+    }
+    function pushStudioAlert(kind, code, title, msg, markUnread = true) {
+      alertsFeed.unshift({ kind, code, title, msg, time: nowClockShort() });
+      if (alertsFeed.length > 10) alertsFeed.pop();
+      renderAlertFeeds();
+      if (markUnread) {
+        const dot = document.getElementById("home-notif-dot");
+        if (dot) dot.classList.add("unread");
+      }
+    }
+    function onAlertGnss(d) {
+      const fixStr = d.fix3d ? "3D FIX" : "NO FIX";
+      if (fixStr !== lastAlertFix) {
+        lastAlertFix = fixStr;
+        const msg = d.fix3d
+          ? `Locked ${d.locked ?? 0} SVs · HDOP ${Number.isFinite(d.hdop) ? Number(d.hdop).toFixed(2) : "—"} · EPH ±${Number.isFinite(d.ephTotal) ? Number(d.ephTotal).toFixed(1) : "—"} m`
+          : `Signal lost or degraded · EKF running INS dead-reckoning`;
+        pushStudioAlert(d.fix3d ? "ok" : "", d.fix3d ? "3D" : "NF", `GNSS ${fixStr}`, msg, true);
+      }
+    }
+    pushStudioAlert("gnss", "KF", "C++ ExtendedKF", "Live event-driven ESKF ready & linked to GNSSConstellation.", true);
+    pushStudioAlert("ok", "ST", "Anti Jam-Spoof Studio", "Home 3D Dark Liquid Glass workspace active.", false);
+
+    const notifBtn = document.getElementById("home-notif-btn");
+    const notifPop = document.getElementById("home-notif-popover");
+    const markReadBtn = document.getElementById("home-notif-markread");
+    if (notifBtn && notifPop) {
+      notifBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = !notifPop.classList.contains("visible");
+        notifPop.classList.toggle("visible", open);
+        notifBtn.classList.toggle("open", open);
+        notifBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) {
+          const dot = document.getElementById("home-notif-dot");
+          if (dot) dot.classList.remove("unread");
+        }
+      });
+      document.addEventListener("pointerdown", (e) => {
+        if (!notifPop.classList.contains("visible")) return;
+        if (e.target && e.target.closest && e.target.closest("#home-notif-wrap")) return;
+        notifPop.classList.remove("visible");
+        notifBtn.classList.remove("open");
+        notifBtn.setAttribute("aria-expanded", "false");
+      });
+    }
+    if (markReadBtn) {
+      markReadBtn.addEventListener("click", () => {
+        const dot = document.getElementById("home-notif-dot");
+        if (dot) dot.classList.remove("unread");
+      });
+    }
+
+    const opsPill = document.getElementById("home-ops-pill");
+    if (opsPill) {
+      opsPill.addEventListener("click", () => {
+        switchMode(currentMode === "dark" ? "light" : "dark");
+      });
+    }
+
+    // Search Pill: live satellites, lat/lon coordinates, city presets, and panels
+    const searchInp = document.getElementById("home-search-input");
+    const searchRes = document.getElementById("home-search-results");
+    const CITY_PRESETS = [
+      { name: "Surabaya, ID", sub: "-7.2575, 112.7521", lat: -7.2575, lon: 112.7521, zoom: 11.5 },
+      { name: "Jakarta, ID", sub: "-6.2088, 106.8456", lat: -6.2088, lon: 106.8456, zoom: 11.5 },
+      { name: "Singapore", sub: "1.3521, 103.8198", lat: 1.3521, lon: 103.8198, zoom: 11.5 },
+      { name: "Global View", sub: "Full WGS-84 orbit globe", lat: -7.2575, lon: 112.7521, zoom: 2.6 }
+    ];
+    function closeSearchResults() {
+      if (searchRes) searchRes.classList.remove("visible");
+    }
+    function runHomeSearch(raw) {
+      if (!searchRes) return;
+      const q = String(raw || "").trim();
+      const ql = q.toLowerCase();
+      const items = [];
+
+      // Coordinate jump: "-7.25, 112.75"
+      const coordMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+      if (coordMatch) {
+        const lat = parseFloat(coordMatch[1]);
+        const lon = parseFloat(coordMatch[2]);
+        if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+          items.push({
+            title: `Fly to ${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+            sub: "WGS-84 Coordinate Jump",
+            tag: "COORD",
+            run: () => map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 11), duration: 700 })
+          });
+        }
+      }
+
+      // Panel quick actions
+      const panelDefs = [
+        { key: "gnss", title: "GNSS Receiver", sub: "HDOP, Skyplot & Channel slots" },
+        { key: "signal", title: "Signal & Tracking", sub: "Sine wave, coverage & mask" },
+        { key: "ekf", title: "EKF Graphs", sub: "Live orange ESKF telemetry" },
+        { key: "gnssGraph", title: "GNSS Graphs", sub: "Live white raw GNSS telemetry" },
+        { key: "feed", title: "System Alerts", sub: "Live alert feed card" }
+      ];
+      for (const p of panelDefs) {
+        if (!ql || p.title.toLowerCase().includes(ql) || p.sub.toLowerCase().includes(ql)) {
+          items.push({
+            title: p.title,
+            sub: p.sub,
+            tag: homePanelState[p.key] ? "OPEN" : "PANEL",
+            run: () => { homePanelState[p.key] = !homePanelState[p.key]; syncHomePanelUi(); }
+          });
+        }
+      }
+
+      // Cities
+      for (const c of CITY_PRESETS) {
+        if (!ql || c.name.toLowerCase().includes(ql)) {
+          items.push({
+            title: c.name,
+            sub: c.sub,
+            tag: "MAP",
+            run: () => map.flyTo({ center: [c.lon, c.lat], zoom: c.zoom, duration: 800 })
+          });
+        }
+      }
+
+      // Live Satellites
+      if (window.__liveLayers && typeof window.__liveLayers.getSatelliteEcefSnapshot === "function") {
+        const snap = window.__liveLayers.getSatelliteEcefSnapshot();
+        const sats = (snap && Array.isArray(snap.satellites)) ? snap.satellites : [];
+        let satHits = 0;
+        for (const s of sats) {
+          if (satHits >= 6) break;
+          const nm = String(s.name || s.shortName || "");
+          const cst = String(s.constellation || "");
+          if (!ql || nm.toLowerCase().includes(ql) || cst.toLowerCase().includes(ql) || String(s.noradId || "").includes(ql)) {
+            satHits++;
+            items.push({
+              title: nm || `NORAD ${s.noradId}`,
+              sub: `${cst} · NORAD ${s.noradId}`,
+              tag: "SAT",
+              run: () => {
+                if (window.__drone3d && typeof window.__drone3d.selectSatellite === "function") {
+                  window.__drone3d.selectSatellite(s.noradId);
+                } else if (window.__liveLayers && typeof window.__liveLayers.selectSatellite === "function") {
+                  window.__liveLayers.selectSatellite(s.noradId);
+                }
+              }
+            });
+          }
+        }
+      }
+
+      searchRes.innerHTML = "";
+      if (!items.length) {
+        searchRes.innerHTML = `<div class="hsr-empty">No matches for "${q}"</div>`;
+      } else {
+        for (const it of items.slice(0, 10)) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "hsr-item";
+          btn.innerHTML = `<div><div class="hsr-title">${it.title}</div><div class="hsr-sub">${it.sub}</div></div><span class="hsr-tag">${it.tag}</span>`;
+          btn.addEventListener("click", () => {
+            it.run();
+            closeSearchResults();
+            if (searchInp) searchInp.blur();
+          });
+          searchRes.appendChild(btn);
+        }
+      }
+      searchRes.classList.add("visible");
+    }
+    if (searchInp && searchRes) {
+      searchInp.addEventListener("focus", () => runHomeSearch(searchInp.value));
+      searchInp.addEventListener("input", () => runHomeSearch(searchInp.value));
+      searchInp.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { closeSearchResults(); searchInp.blur(); }
+      });
+      document.addEventListener("pointerdown", (e) => {
+        if (!searchRes.classList.contains("visible")) return;
+        if (e.target && e.target.closest && e.target.closest("#home-search-wrap")) return;
+        closeSearchResults();
+      });
+    }
 
     // Wind Panel bindings
     const swWind = document.getElementById("sw-wind");
@@ -6376,6 +7496,11 @@
         if (kmhEl) kmhEl.textContent = `${w.speedKmh.toFixed(1)} km/h`;
         if (dirEl) dirEl.textContent = `${w.dirDeg.toFixed(0)}° ${w.cardinal}`;
         if (gstEl) gstEl.textContent = `Gust ${w.gustMs.toFixed(1)} m/s`;
+        const nowW = Date.now();
+        if (typeof pushStudioAlert === "function" && nowW - lastWindAlertTs > 45000 && w.speedKmh > 0) {
+          lastWindAlertTs = nowW;
+          pushStudioAlert("wind", "WX", "Weather Station", `Wind ${w.speedKmh.toFixed(1)} km/h (${w.cardinal}) · Gust ${w.gustMs.toFixed(1)} m/s`, false);
+        }
       }
     });
 

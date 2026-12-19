@@ -175,34 +175,55 @@
     ctx.closePath();
   }
 
-  // Warm light-mode frosted sandstone/amber backdrop so both Orange EKF & White GNSS glow clearly!
+  function isDarkTheme() {
+    return (
+      document.body.classList.contains("theme-dark") &&
+      !document.body.classList.contains("mission-active")
+    );
+  }
+
+  // Light Mode: warm frosted sandstone/amber backdrop (unchanged).
+  // Dark Mode: Falco smoked charcoal-olive glass with warm amber glow & 1px white rim.
   function paintReferenceBackdrop(ctx, w, h) {
+    const dark = isDarkTheme();
     roundRectPath(ctx, 0, 0, w, h, 14);
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, "rgba(222, 206, 190, 0.88)");
-    bg.addColorStop(0.55, "rgba(208, 189, 170, 0.86)");
-    bg.addColorStop(1, "rgba(196, 175, 155, 0.90)");
+    if (dark) {
+      bg.addColorStop(0, "rgba(26, 28, 25, 0.72)");
+      bg.addColorStop(0.58, "rgba(20, 22, 19, 0.78)");
+      bg.addColorStop(1, "rgba(15, 17, 15, 0.84)");
+    } else {
+      bg.addColorStop(0, "rgba(222, 206, 190, 0.88)");
+      bg.addColorStop(0.55, "rgba(208, 189, 170, 0.86)");
+      bg.addColorStop(1, "rgba(196, 175, 155, 0.90)");
+    }
     ctx.fillStyle = bg;
     ctx.fill();
 
-    // Soft warm peach radial spotlight near upper-center (echoing reference glow)
+    // Soft warm spotlight near upper-center (echoing reference glow)
     ctx.save();
     roundRectPath(ctx, 0, 0, w, h, 14);
     ctx.clip();
     const glow = ctx.createRadialGradient(w * 0.56, h * 0.34, 8, w * 0.56, h * 0.34, w * 0.55);
-    glow.addColorStop(0, "rgba(255, 224, 198, 0.42)");
-    glow.addColorStop(1, "rgba(255, 224, 198, 0)");
+    if (dark) {
+      glow.addColorStop(0, "rgba(241, 106, 54, 0.14)");
+      glow.addColorStop(1, "rgba(241, 106, 54, 0)");
+    } else {
+      glow.addColorStop(0, "rgba(255, 224, 198, 0.42)");
+      glow.addColorStop(1, "rgba(255, 224, 198, 0)");
+    }
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
 
     roundRectPath(ctx, 0.5, 0.5, w - 1, h - 1, 14);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.62)";
+    ctx.strokeStyle = dark ? "rgba(255, 255, 255, 0.11)" : "rgba(255, 255, 255, 0.62)";
     ctx.lineWidth = 1;
     ctx.stroke();
   }
 
   function drawCalloutPill(ctx, anchorX, anchorY, plotL, plotR, plotT, eyebrow, mainText, badgeText) {
+    const dark = isDarkTheme();
     ctx.save();
     ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
     const mainW = ctx.measureText(mainText).width;
@@ -218,38 +239,39 @@
     if (by < plotT + 2) by = Math.min(anchorY + 10, plotT + 46);
 
     roundRectPath(ctx, bx, by, boxW, boxH, 9);
-    ctx.fillStyle = "rgba(255, 252, 248, 0.92)";
-    ctx.shadowColor = "rgba(42, 28, 18, 0.16)";
-    ctx.shadowBlur = 10;
+    ctx.fillStyle = dark ? "rgba(16, 18, 16, 0.94)" : "rgba(255, 252, 248, 0.92)";
+    ctx.shadowColor = dark ? "rgba(0, 0, 0, 0.45)" : "rgba(42, 28, 18, 0.16)";
+    ctx.shadowBlur = dark ? 14 : 10;
     ctx.shadowOffsetY = 3;
     ctx.fill();
     ctx.shadowColor = "transparent";
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.96)";
+    ctx.strokeStyle = dark ? "rgba(255, 255, 255, 0.14)" : "rgba(255, 255, 255, 0.96)";
     ctx.lineWidth = 1;
     ctx.stroke();
 
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.font = '600 8.5px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = "#8C7B6B";
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.58)" : "#8C7B6B";
     ctx.fillText(eyebrow, bx + 8, by + 5);
 
     ctx.font = '700 11.5px "Plus Jakarta Sans", sans-serif';
-    ctx.fillStyle = C_INK;
+    ctx.fillStyle = dark ? "#F8F7F4" : C_INK;
     ctx.fillText(mainText, bx + 8, by + 16);
 
     if (badgeText) {
       ctx.font = '700 8.5px "Plus Jakarta Sans", sans-serif';
-      ctx.fillStyle = C_EKF;
+      ctx.fillStyle = dark ? "#FF8A50" : C_EKF;
       ctx.fillText(badgeText, bx + 8 + mainW + 6, by + 18.5);
     }
     ctx.restore();
   }
 
   function drawEmptyCanvas(canvas, msg) {
+    const dark = isDarkTheme();
     const { ctx, w, h } = setupHiDpiCanvas(canvas);
     paintReferenceBackdrop(ctx, w, h);
-    ctx.fillStyle = "rgba(56, 44, 34, 0.72)";
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.58)" : "rgba(56, 44, 34, 0.72)";
     ctx.font = '600 10.5px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -275,6 +297,7 @@
       );
     }
 
+    const dark = isDarkTheme();
     const { ctx, w, h } = setupHiDpiCanvas(canvas);
     paintReferenceBackdrop(ctx, w, h);
 
@@ -311,7 +334,7 @@
     const toY = (v) => padT + ((yMax - v) / (yMax - yMin)) * plotH;
 
     // Subtle Y-axis labels on left
-    ctx.fillStyle = "rgba(68, 54, 42, 0.72)";
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.54)" : "rgba(68, 54, 42, 0.72)";
     ctx.font = '600 9.2px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
@@ -325,7 +348,7 @@
     if (field !== "height" && yMin < 0 && yMax > 0) {
       const zy = toY(0);
       ctx.save();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+      ctx.strokeStyle = dark ? "rgba(255, 255, 255, 0.14)" : "rgba(255, 255, 255, 0.28)";
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
       ctx.moveTo(padL, zy);
@@ -446,7 +469,7 @@
 
     // Bottom ruler ticks + active time pill (reference style!)
     const rulerY = padT + plotH + 2;
-    ctx.strokeStyle = C_RULER;
+    ctx.strokeStyle = dark ? "rgba(255, 255, 255, 0.14)" : C_RULER;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(padL, rulerY);
@@ -469,7 +492,7 @@
       const tv = tMin + ((tMax - tMin) * i) / 4;
       const distActive = Math.abs(tx - fx);
       if (distActive < 22) continue;
-      ctx.fillStyle = "rgba(68, 54, 42, 0.72)";
+      ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.54)" : "rgba(68, 54, 42, 0.72)";
       ctx.fillText(fmtClock(tv), tx, rulerY + 8);
     }
 
@@ -503,9 +526,9 @@
       const tw = ctx.measureText(tTxt).width + 10;
       const pxPill = Math.max(padL, Math.min(padL + plotW - tw, fx - tw * 0.5));
       roundRectPath(ctx, pxPill, rulerY + 5, tw, 14, 5);
-      ctx.fillStyle = "rgba(255, 253, 250, 0.90)";
+      ctx.fillStyle = dark ? "rgba(255, 255, 255, 0.13)" : "rgba(255, 253, 250, 0.90)";
       ctx.fill();
-      ctx.fillStyle = C_INK;
+      ctx.fillStyle = dark ? "#F8F7F4" : C_INK;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(tTxt, pxPill + tw * 0.5, rulerY + 12.2);
@@ -537,6 +560,7 @@
       );
     }
 
+    const dark = isDarkTheme();
     const { ctx, w, h } = setupHiDpiCanvas(canvas);
     paintReferenceBackdrop(ctx, w, h);
 
@@ -572,7 +596,7 @@
     const toY = (nv) => padT + plotH * 0.5 - (nv - midN) * scale;
 
     // Subtle cross grid
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+    ctx.strokeStyle = dark ? "rgba(255, 255, 255, 0.10)" : "rgba(255, 255, 255, 0.24)";
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(padL + plotW * 0.5, padT);
@@ -582,7 +606,7 @@
     ctx.stroke();
 
     // Origin + N indicator
-    ctx.fillStyle = "rgba(68, 54, 42, 0.78)";
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.60)" : "rgba(68, 54, 42, 0.78)";
     ctx.font = '600 9px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
@@ -666,7 +690,7 @@
     ctx.restore();
 
     // Scale label bottom-left
-    ctx.fillStyle = "rgba(68, 54, 42, 0.72)";
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.54)" : "rgba(68, 54, 42, 0.72)";
     ctx.font = '600 8.8px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = "left";
     ctx.textBaseline = "bottom";
