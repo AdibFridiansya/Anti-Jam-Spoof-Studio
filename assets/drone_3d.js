@@ -2277,25 +2277,27 @@
   }
 
   function getSignalRayLabelTexture(text, dotCss, isSelected) {
-    const key = `${text}|${dotCss}|${isSelected ? 1 : 0}`;
+    const isLight = typeof document !== "undefined" && document.body && document.body.classList.contains("theme-light");
+    const key = `${text}|${isLight ? "L" : "D"}|${isSelected ? 1 : 0}`;
     if (sim.signalLabelTexCache.has(key)) return sim.signalLabelTexCache.get(key);
-    const fpx = isSelected ? 30 : 25;
+    const fpx = isSelected ? 29 : 25;
     const h = 44;
     const fontStr = `700 ${fpx}px 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif`;
     const c = document.createElement("canvas");
     const ctx = c.getContext("2d");
     ctx.font = fontStr;
     const tw = Math.ceil(ctx.measureText(text).width);
-    const w = Math.max(72, 26 + tw + 14);
+    const padX = isSelected ? 14 : 10;
+    const w = Math.max(58, padX * 2 + tw);
     c.width = w;
     c.height = h;
     ctx.clearRect(0, 0, w, h);
 
     if (isSelected) {
-      ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
-      ctx.strokeStyle = dotCss;
-      ctx.lineWidth = 2.5;
-      const r = 12;
+      ctx.fillStyle = isLight ? "rgba(255, 255, 255, 0.88)" : "rgba(16, 18, 22, 0.84)";
+      ctx.strokeStyle = "#FF6B2B";
+      ctx.lineWidth = 2.4;
+      const r = 13;
       ctx.beginPath();
       ctx.moveTo(r, 3);
       ctx.lineTo(w - r, 3);
@@ -2311,25 +2313,21 @@
       ctx.stroke();
     }
 
-    // Constellation dot
-    ctx.beginPath();
-    ctx.arc(15, h * 0.5, isSelected ? 6.2 : 5.2, 0, Math.PI * 2);
-    ctx.fillStyle = dotCss;
-    ctx.fill();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = "#ffffff";
-    ctx.stroke();
-
-    // Label text
+    // Label text (no colorful dot)
     ctx.font = fontStr;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "rgba(10, 15, 24, 0.90)";
-    ctx.strokeText(text, 26, h * 0.52);
-    ctx.fillStyle = isSelected ? "#ffffff" : "#f1f5f9";
-    ctx.fillText(text, 26, h * 0.52);
+    if (isSelected) {
+      ctx.fillStyle = isLight ? "#1F2937" : "#FFFFFF";
+      ctx.fillText(text, padX, h * 0.52);
+    } else {
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = "rgba(9, 14, 22, 0.92)";
+      ctx.strokeText(text, padX, h * 0.52);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillText(text, padX, h * 0.52);
+    }
 
     const tex = new THREE.CanvasTexture(c);
     tex.minFilter = THREE.LinearFilter;
@@ -3999,6 +3997,13 @@
     sim.rafId = requestAnimationFrame(tickSim);
   }
 
+  function syncCameraLimits(map) {
+    if (!map || !sim.is3DMode) return;
+    const isFlight = sim.status !== "idle";
+    if (typeof map.setMaxPitch === "function") map.setMaxPitch(isFlight ? 84.5 : 72);
+    if (typeof map.setMaxZoom === "function") map.setMaxZoom(isFlight ? 21.2 : 19.8);
+  }
+
   function startSimulation() {
     if (!sim.mission || !sim.timeline || sim.timeline.length < 2) return;
     const wasIdle = sim.status === "idle";
@@ -4012,9 +4017,7 @@
     sim.lastFrameTs = 0;
     sim.chaseDragActive = false;
     sim.fpvDragActive = false;
-    if (sim.map && typeof sim.map.setMaxPitch === "function") {
-      sim.map.setMaxPitch(84.5);
-    }
+    syncCameraLimits(sim.map);
     if (sim.auxRafId) {
       cancelAnimationFrame(sim.auxRafId);
       sim.auxRafId = 0;
@@ -4084,6 +4087,7 @@
     sim.fpvYawOffsetDeg = 0;
     sim.fpvGimbalTiltDeg = -8;
     sim.elapsed = 0;
+    syncCameraLimits(sim.map);
     window.dispatchEvent(new CustomEvent("studio:ekf-reset"));
     sim.chaseYawSmooth = null;
     sim.chaseDistM = 6.8;
@@ -4374,6 +4378,7 @@
     sim.status = "idle";
     sim.fpvMode = false;
     sim.elapsed = 0;
+    syncCameraLimits(sim.map);
     window.dispatchEvent(new CustomEvent("studio:ekf-reset"));
     sim.chaseYawSmooth = null;
     sim.mission = missionData;
@@ -4436,7 +4441,7 @@
         sim.proxBaseFilters.clear();
         sim.proxActive = false;
       } else {
-        if (typeof map.setMaxPitch === "function") map.setMaxPitch(84.5);
+        syncCameraLimits(map);
         captureMapLabelBaseFilters(map);
         attachLayerIfNeeded(map);
         if (sim.status !== "idle") syncMapLabelProximity(false);

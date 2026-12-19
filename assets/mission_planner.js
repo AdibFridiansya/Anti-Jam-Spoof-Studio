@@ -1189,7 +1189,7 @@
         el.style.transition = "none";
         el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
         el.getBoundingClientRect(); // force reflow
-        el.style.transition = "transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)";
+        el.style.transition = "transform 0.44s cubic-bezier(0.32, 0.72, 0, 1)";
         el.style.transform = "translate3d(0, 0, 0)";
         const clear = () => {
           el.style.transition = "";
@@ -1215,8 +1215,14 @@
         const offsetY = startY - origRect.top;
         let started = false;
         let placeholder = null;
+        let mpRaf = 0, mpLastX = startX, mpLastY = startY;
 
-        function startDrag(ev) {
+        function startDrag(cx, cy) {
+          if (card.__mpSettleTimer) {
+            clearTimeout(card.__mpSettleTimer);
+            card.__mpSettleTimer = 0;
+            card.classList.remove("mp-settling");
+          }
           started = true;
           document.body.classList.add("mp-resizing");
 
@@ -1232,12 +1238,12 @@
           card.classList.add("mp-floating");
           document.body.appendChild(card);
 
-          moveDrag(ev);
+          moveDrag(cx, cy);
         }
 
-        function moveDrag(ev) {
-          const curLeft = ev.clientX - offsetX;
-          const curTop = ev.clientY - offsetY;
+        function moveDrag(cx, cy) {
+          const curLeft = cx - offsetX;
+          const curTop = cy - offsetY;
           card.style.left = `${curLeft}px`;
           card.style.top = `${curTop}px`;
 
@@ -1261,19 +1267,28 @@
           }
         }
 
-        function onPointerMove(ev) {
+        function applyMpDragFrame() {
+          mpRaf = 0;
           if (!started) {
-            if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
-            startDrag(ev);
+            if (Math.hypot(mpLastX - startX, mpLastY - startY) < 4) return;
+            startDrag(mpLastX, mpLastY);
           } else {
-            moveDrag(ev);
+            moveDrag(mpLastX, mpLastY);
           }
         }
 
+        function onPointerMove(ev) {
+          mpLastX = ev.clientX;
+          mpLastY = ev.clientY;
+          if (!mpRaf) mpRaf = requestAnimationFrame(applyMpDragFrame);
+        }
+
         function finishDrag() {
+          if (mpRaf) { cancelAnimationFrame(mpRaf); mpRaf = 0; }
           window.removeEventListener("pointermove", onPointerMove);
           window.removeEventListener("pointerup", finishDrag);
           window.removeEventListener("pointercancel", finishDrag);
+          window.removeEventListener("blur", finishDrag);
           document.body.classList.remove("mp-resizing");
           if (!started || !placeholder) return;
 
@@ -1284,6 +1299,7 @@
           card.style.top = `${targetRect.top}px`;
 
           const finalize = () => {
+            card.__mpSettleTimer = 0;
             card.classList.remove("mp-floating", "mp-settling");
             card.style.width = "";
             card.style.left = "";
@@ -1297,12 +1313,13 @@
             saveOrder();
           };
 
-          setTimeout(finalize, 205);
+          card.__mpSettleTimer = setTimeout(finalize, 450);
         }
 
         window.addEventListener("pointermove", onPointerMove);
         window.addEventListener("pointerup", finishDrag);
         window.addEventListener("pointercancel", finishDrag);
+        window.addEventListener("blur", finishDrag);
       });
     });
   }

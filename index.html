@@ -10,6 +10,13 @@
 
 <link rel="stylesheet" href="./assets/fonts.css">
 <style>
+  :root {
+    --ios-spring: cubic-bezier(0.32, 0.72, 0, 1);
+    --ios-spring-bounce: cubic-bezier(0.28, 1.18, 0.38, 1);
+    --ios-dur-fast: 0.34s;
+    --ios-dur-med: 0.44s;
+    --ios-dur-slow: 0.56s;
+  }
   html, body {
     margin: 0 !important;
     padding: 0 !important;
@@ -90,11 +97,11 @@
     color: #ffffff;
     text-shadow: 0 1px 10px rgba(12, 14, 22, 0.55);
     cursor: pointer;
-    transition: color 0.25s ease, opacity 0.25s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: color 0.38s var(--ios-spring), opacity 0.38s var(--ios-spring), transform 0.38s var(--ios-spring);
   }
   .pill-tab span {
     display: inline-block;
-    transition: opacity 0.25s ease, filter 0.25s ease;
+    transition: opacity 0.38s var(--ios-spring), filter 0.38s var(--ios-spring);
   }
   /* Signature Saltmere left-to-right fading gradient underline (Krim -> Jingga -> transparan) */
   .pill-tab::after {
@@ -111,7 +118,7 @@
     transform-origin: left center;
     opacity: 0;
     pointer-events: none;
-    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+    transition: transform 0.46s var(--ios-spring), opacity 0.38s var(--ios-spring);
   }
   .pill-tab.active::after,
   .pill-tab:hover::after {
@@ -130,18 +137,18 @@
   .pill-tab:not(.active):not(:hover) {
     opacity: 0.88;
   }
-  /* Adaptive high-contrast mode on light maps (Light 3D / Tactical Sand / Topografi) */
+  /* Adaptive high-contrast mode on light maps (Home Light 3D & Mission Light Mode) */
   body.theme-light .pill-tab {
-    color: rgba(34, 28, 24, 0.86);
-    text-shadow: 0 1px 10px rgba(252, 248, 240, 0.82);
+    color: rgba(31, 41, 55, 0.84);
+    text-shadow: 0 1px 10px rgba(255, 255, 255, 0.88);
   }
   body.theme-light .pill-tab::after {
-    background: linear-gradient(90deg, #D94C18 0%, #F16A36 42%, #F6BA7E 76%, rgba(246, 186, 126, 0) 100%);
-    box-shadow: 0 1px 6px rgba(217, 76, 24, 0.26);
+    background: linear-gradient(90deg, #EA580C 0%, #FF6B2B 42%, #FFB06E 76%, rgba(255, 176, 110, 0) 100%);
+    box-shadow: 0 1px 6px rgba(255, 107, 43, 0.28);
   }
   body.theme-light .pill-tab.active span,
   body.theme-light .pill-tab:hover span {
-    background: linear-gradient(95deg, #CC4414 0%, #E85D2A 52%, #F08A4B 100%);
+    background: linear-gradient(95deg, #EA580C 0%, #FF6B2B 52%, #FF8A4C 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -206,7 +213,7 @@
     justify-content: center;
     cursor: pointer;
     box-shadow: 0 3px 10px rgba(28, 22, 18, 0.12), 0 1px 2px rgba(28, 22, 18, 0.06);
-    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    transition: transform 0.34s var(--ios-spring), background 0.34s var(--ios-spring), color 0.34s var(--ios-spring), box-shadow 0.34s var(--ios-spring), border-color 0.34s var(--ios-spring);
   }
   .dock-btn:hover {
     transform: scale(1.05);
@@ -262,10 +269,10 @@
     left: 62px;
     padding: 5px 10px;
     border-radius: 8px;
-    background: rgba(252, 249, 244, 0.96);
-    border: 1px solid rgba(232, 93, 42, 0.22);
-    box-shadow: 0 4px 12px rgba(28, 22, 18, 0.14);
-    color: #1C1917;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+    color: #1F2937;
     font-size: 12px;
     font-weight: 500;
     white-space: nowrap;
@@ -309,11 +316,11 @@
   }
   #dock-popover.visible {
     display: block;
-    animation: popSlideIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: popSlideIn 0.40s var(--ios-spring);
   }
   @keyframes popSlideIn {
-    from { opacity: 0; transform: translate(-8px, -50%); }
-    to   { opacity: 1; transform: translate(0, -50%); }
+    from { opacity: 0; transform: translate(-12px, -50%) scale(0.96); }
+    to   { opacity: 1; transform: translate(0, -50%) scale(1); }
   }
   .pop-section {
     display: none;
@@ -345,20 +352,20 @@
     margin-top: 2px;
     font-size: 12px;
     font-weight: 400;
-    color: #78716C;
+    color: #64748B;
     line-height: 1.35;
   }
-  /* Sleek iOS-style switch with Signal Orange active state */
+  /* Sleek iOS-style switch with Safety Orange active state */
   .ios-switch {
     position: relative;
     width: 44px;
     height: 26px;
     border-radius: 9999px;
     border: none;
-    background: #D6D1C7;
+    background: rgba(15, 23, 42, 0.14);
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.2s ease;
+    transition: background 0.36s var(--ios-spring);
     padding: 0;
   }
   .ios-switch::after {
@@ -371,10 +378,10 @@
     border-radius: 50%;
     background: #ffffff;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.38s var(--ios-spring-bounce);
   }
   .ios-switch.on {
-    background: #E85D2A;
+    background: #FF6B2B;
   }
   .ios-switch.on::after {
     transform: translateX(18px);
@@ -388,9 +395,9 @@
   }
   .chip-btn {
     appearance: none;
-    border: 1px solid rgba(28, 25, 23, 0.11);
-    background: #ECE8DF;
-    color: #292524;
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    background: rgba(15, 23, 42, 0.055);
+    color: #1F2937;
     padding: 6px 11px;
     border-radius: 9999px;
     font-family: inherit;
@@ -400,14 +407,14 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    transition: background 0.32s var(--ios-spring), color 0.32s var(--ios-spring), border-color 0.32s var(--ios-spring), transform 0.32s var(--ios-spring);
   }
   .chip-btn:hover {
-    background: #E2DCD0;
+    background: rgba(15, 23, 42, 0.10);
   }
   .chip-btn.active {
-    background: #E85D2A;
-    border-color: #E85D2A;
+    background: #FF6B2B;
+    border-color: #FF6B2B;
     color: #ffffff;
   }
   .chip-dot {
@@ -446,12 +453,40 @@
     right: 14px;
     z-index: 9999;
     min-width: 280px;
-    padding: 10px 12px;
-    border-radius: 12px;
-    background: rgba(26, 23, 21, 0.92);
-    border: 1px solid rgba(232, 93, 42, 0.45);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(10px);
+    padding: 12px 14px;
+    border-radius: 18px;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    transition: background 0.36s var(--ios-spring), border-color 0.36s var(--ios-spring), box-shadow 0.36s var(--ios-spring), color 0.36s var(--ios-spring);
+  }
+  body.theme-light #sat-detail-card {
+    background: rgba(255, 255, 255, 0.74);
+    border: 1px solid rgba(255, 255, 255, 0.90);
+    box-shadow: 0 16px 38px rgba(15, 23, 42, 0.12), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+    color: #1F2937;
+  }
+  body.theme-dark #sat-detail-card {
+    background: rgba(16, 18, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 20px 46px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  .sdc-close {
+    appearance: none;
+    background: transparent;
+    border: none;
+    color: #64748B;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 6px;
+    transition: color 0.2s ease, background 0.2s ease;
+  }
+  .sdc-close:hover {
+    color: #FF6B2B;
+    background: rgba(255, 107, 43, 0.12);
   }
   .maplibregl-ctrl-attrib {
     font-size: 10px !important;
@@ -470,16 +505,16 @@
     --mp-table-h: 248px;
     --mp-active-right: 0px;
     --mp-active-bottom: 0px;
-    --ft-bg: #F6F3EC;
-    --ft-card: #FCF9F4;
-    --ft-surface: #EFEBE2;
-    --ft-border: #E2DBD0;
-    --ft-ink: #1C1917;
-    --ft-muted: #78716C;
-    --ft-orange: #E85D2A;
-    --ft-orange-hi: #F16A36;
-    --ft-orange-lo: #D44D1B;
-    --ft-orange-soft: #FFF1EA;
+    --ft-bg: #EEF2F5;
+    --ft-card: rgba(255, 255, 255, 0.72);
+    --ft-surface: rgba(15, 23, 42, 0.05);
+    --ft-border: rgba(15, 23, 42, 0.09);
+    --ft-ink: #1F2937;
+    --ft-muted: #64748B;
+    --ft-orange: #FF6B2B;
+    --ft-orange-hi: #FF793F;
+    --ft-orange-lo: #EA580C;
+    --ft-orange-soft: rgba(255, 107, 43, 0.12);
   }
 
   /* Smooth viewport shrink in Mission mode — default 100% full-screen until user checks Panel */
@@ -595,40 +630,14 @@
   #mp-resize-sidebar.active::before,
   #mp-resize-table:hover::before,
   #mp-resize-table.active::before {
-    background: var(--ft-orange);
+    background: transparent;
   }
   #mp-resize-sidebar::after,
   #mp-resize-table::after {
-    content: "";
-    position: absolute;
-    border-radius: 9999px;
-    background: #C9BFAE;
-    opacity: 0.72;
-    transition: background 0.14s ease, opacity 0.14s ease, transform 0.14s ease;
-  }
-  #mp-resize-sidebar::after {
-    top: 50%;
-    left: 2px;
-    width: 4px;
-    height: 36px;
-    transform: translateY(-50%);
-  }
-  #mp-resize-table::after {
-    left: 50%;
-    top: 2px;
-    width: 36px;
-    height: 4px;
-    transform: translateX(-50%);
-  }
-  #mp-resize-sidebar:hover::after,
-  #mp-resize-sidebar.active::after,
-  #mp-resize-table:hover::after,
-  #mp-resize-table.active::after {
-    background: var(--ft-orange);
-    opacity: 1;
+    display: none;
   }
 
-  /* Right Inspector Sidebar (BRANJA Organic Orange-Cream-White Mesh + Liquid Glass Cards) */
+  /* Right Inspector Sidebar (Apple iOS Liquid Glass — Light Mode) */
   #mission-sidebar {
     display: none;
     box-sizing: border-box;
@@ -639,13 +648,11 @@
     width: calc(var(--mp-sidebar-w) - 16px);
     z-index: 9995;
     border-radius: 22px;
-    background:
-      radial-gradient(ellipse 98% 46% at 96% 6%, rgba(241, 106, 54, 0.30) 0%, rgba(255, 174, 118, 0.16) 44%, rgba(255, 248, 238, 0) 76%),
-      radial-gradient(ellipse 88% 44% at 4% 48%, rgba(255, 206, 156, 0.34) 0%, rgba(255, 240, 220, 0.14) 52%, rgba(255, 255, 255, 0) 80%),
-      radial-gradient(ellipse 92% 40% at 92% 94%, rgba(232, 93, 42, 0.24) 0%, rgba(253, 194, 142, 0.14) 48%, rgba(255, 255, 255, 0) 78%),
-      linear-gradient(175deg, #FFFDFB 0%, #FAF3E8 52%, #FDF8F1 100%);
+    background: rgba(255, 255, 255, 0.64);
     border: 1px solid rgba(255, 255, 255, 0.88);
-    box-shadow: 0 10px 30px rgba(28, 20, 14, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.10), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
     color: var(--ft-ink);
     flex-direction: column;
     overflow: hidden;
@@ -656,8 +663,8 @@
   }
   .mp-side-header {
     padding: 14px 16px 12px;
-    background: rgba(255, 253, 250, 0.56);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.72);
+    background: rgba(255, 255, 255, 0.46);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -674,7 +681,7 @@
     height: 8px;
     border-radius: 50%;
     background: var(--ft-orange);
-    box-shadow: 0 0 0 3px rgba(232, 93, 42, 0.16);
+    box-shadow: 0 0 0 3px rgba(255, 107, 43, 0.16);
   }
   .mp-side-title {
     font-size: 13.5px;
@@ -685,8 +692,8 @@
   .mp-count-pill {
     padding: 2px 9px;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.62);
-    border: 1px solid rgba(232, 93, 42, 0.28);
+    background: rgba(255, 107, 43, 0.10);
+    border: 1px solid rgba(255, 107, 43, 0.28);
     backdrop-filter: blur(10px);
     color: var(--ft-orange);
     font-size: 11px;
@@ -708,24 +715,17 @@
   }
   .mp-side-scroll::-webkit-scrollbar-thumb,
   .mp-table-wrap::-webkit-scrollbar-thumb {
-    background: rgba(182, 152, 126, 0.42);
+    background: rgba(15, 23, 42, 0.18);
     border-radius: 9999px;
   }
   .mp-card {
-    background: linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 0.76) 0%,
-      rgba(255, 252, 248, 0.54) 56%,
-      rgba(255, 255, 255, 0.66) 100%
-    );
-    border: 1px solid rgba(255, 255, 255, 0.86);
+    background: rgba(255, 255, 255, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.88);
     border-radius: 16px;
     padding: 12px 13px;
     box-shadow:
-      0 8px 24px rgba(186, 108, 62, 0.08),
-      0 2px 6px rgba(28, 22, 18, 0.04),
-      inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
-      inset 1px 0 1px rgba(255, 255, 255, 0.55);
+      0 8px 22px rgba(15, 23, 42, 0.06),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.94);
     contain: layout style;
     transition: border-color 0.16s ease, box-shadow 0.16s ease;
   }
@@ -737,10 +737,10 @@
     border-color: rgba(232, 93, 42, 0.55) !important;
     box-shadow: 0 20px 42px rgba(24, 18, 12, 0.24), 0 6px 14px rgba(232, 93, 42, 0.14) !important;
     transform: scale(1.025) rotate(0.4deg);
-    transition: box-shadow 0.16s ease, border-color 0.16s ease;
+    transition: box-shadow 0.34s var(--ios-spring), border-color 0.34s var(--ios-spring), transform 0.36s var(--ios-spring);
   }
   .mp-card.mp-settling {
-    transition: left 0.2s cubic-bezier(0.22, 1, 0.36, 1), top 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease !important;
+    transition: left 0.44s var(--ios-spring), top 0.44s var(--ios-spring), transform 0.44s var(--ios-spring), box-shadow 0.40s var(--ios-spring) !important;
     transform: scale(1) rotate(0deg) !important;
     box-shadow: 0 4px 12px rgba(24, 18, 12, 0.10) !important;
   }
@@ -750,7 +750,7 @@
     background: rgba(232, 93, 42, 0.06);
     box-sizing: border-box;
     flex-shrink: 0;
-    transition: height 0.18s ease;
+    transition: height 0.38s var(--ios-spring);
   }
   .mp-card-head {
     display: flex;
@@ -948,10 +948,10 @@
   /* Pinned Liquid Glass Action Footer inside Right Sidebar */
   .mp-side-footer {
     padding: 11px 14px 13px;
-    background: rgba(255, 252, 248, 0.52);
-    border-top: 1px solid rgba(255, 255, 255, 0.80);
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
+    background: rgba(255, 255, 255, 0.48);
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -991,43 +991,43 @@
     flex-shrink: 0;
   }
   .mp-btn-secondary {
-    background: rgba(255, 255, 255, 0.62);
-    border: 1px solid rgba(255, 255, 255, 0.88);
-    box-shadow: 0 2px 8px rgba(28, 22, 18, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+    background: rgba(255, 255, 255, 0.68);
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.94);
     color: var(--ft-ink);
   }
   .mp-btn-secondary:hover {
-    background: rgba(255, 255, 255, 0.86);
-    border-color: rgba(232, 93, 42, 0.28);
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(255, 107, 43, 0.34);
   }
   .mp-btn-danger {
-    background: rgba(255, 240, 236, 0.72);
-    border: 1px solid rgba(220, 38, 38, 0.24);
-    color: #B91C1C;
+    background: rgba(254, 242, 242, 0.78);
+    border: 1px solid rgba(220, 38, 38, 0.22);
+    color: #DC2626;
     padding: 0 11px;
   }
   .mp-btn-danger:hover {
-    background: rgba(254, 226, 226, 0.90);
+    background: rgba(254, 226, 226, 0.92);
     border-color: rgba(220, 38, 38, 0.42);
   }
   .mp-btn-primary {
     width: 100%;
     height: 40px;
-    background: linear-gradient(180deg, var(--ft-orange-hi) 0%, var(--ft-orange-lo) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    border: 1px solid rgba(255, 255, 255, 0.32);
     color: #FFFFFF;
-    box-shadow: 0 6px 16px rgba(232, 93, 42, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+    box-shadow: 0 6px 16px rgba(255, 107, 43, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.30);
   }
   .mp-btn-primary:hover {
-    box-shadow: 0 8px 20px rgba(232, 93, 42, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+    box-shadow: 0 8px 20px rgba(255, 107, 43, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.34);
     filter: brightness(1.03);
   }
   #mp-status-toast {
     display: none;
     padding: 7px 10px;
     border-radius: 10px;
-    background: rgba(255, 243, 235, 0.82);
-    border: 1px solid rgba(232, 93, 42, 0.28);
+    background: rgba(255, 107, 43, 0.10);
+    border: 1px solid rgba(255, 107, 43, 0.28);
     backdrop-filter: blur(12px);
     color: var(--ft-orange-lo);
     font-size: 11px;
@@ -1048,12 +1048,11 @@
     height: calc(var(--mp-table-h) - 16px);
     z-index: 9994;
     border-radius: 22px;
-    background:
-      radial-gradient(ellipse 42% 120% at 92% 8%, rgba(241, 106, 54, 0.26) 0%, rgba(255, 182, 128, 0.14) 48%, rgba(255, 255, 255, 0) 78%),
-      radial-gradient(ellipse 38% 110% at 12% 96%, rgba(255, 198, 148, 0.28) 0%, rgba(255, 240, 220, 0.12) 50%, rgba(255, 255, 255, 0) 78%),
-      linear-gradient(180deg, #FFFDFB 0%, #FAF3E8 100%);
+    background: rgba(255, 255, 255, 0.64);
     border: 1px solid rgba(255, 255, 255, 0.88);
-    box-shadow: 0 10px 28px rgba(28, 20, 14, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    box-shadow: 0 16px 38px rgba(15, 23, 42, 0.10), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
     color: var(--ft-ink);
     flex-direction: column;
     overflow: hidden;
@@ -1080,22 +1079,14 @@
     height: 40px;
     padding: 0 15px 0 13px;
     border-radius: 9999px;
-    background: linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 0.56) 0%,
-      rgba(255, 252, 248, 0.34) 55%,
-      rgba(255, 255, 255, 0.46) 100%
-    );
-    border: 1px solid rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(18px) saturate(210%) brightness(1.08);
-    -webkit-backdrop-filter: blur(18px) saturate(210%) brightness(1.08);
+    background: rgba(255, 255, 255, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
     box-shadow:
-      0 18px 44px rgba(15, 12, 10, 0.22),
-      0 4px 12px rgba(15, 12, 10, 0.08),
-      inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
-      inset 1px 0 1px rgba(255, 255, 255, 0.52),
-      inset 0 -1.5px 2px rgba(255, 255, 255, 0.24);
-    color: #181412;
+      0 14px 34px rgba(15, 23, 42, 0.10),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+    color: #1F2937;
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 13px;
     font-weight: 600;
@@ -1104,33 +1095,22 @@
     align-items: center;
     gap: 7px;
     cursor: pointer;
-    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    transition: transform 0.34s var(--ios-spring), background 0.28s var(--ios-spring), box-shadow 0.28s var(--ios-spring), border-color 0.28s var(--ios-spring);
   }
   #mp-panel-btn:hover {
     transform: translateY(-1px) scale(1.03);
-    background: linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 0.64) 0%,
-      rgba(255, 252, 248, 0.42) 55%,
-      rgba(255, 255, 255, 0.54) 100%
-    );
+    background: rgba(255, 255, 255, 0.84);
     box-shadow:
-      0 18px 44px rgba(15, 12, 10, 0.24),
-      inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
-      inset 1px 0 1px rgba(255, 255, 255, 0.60);
+      0 16px 36px rgba(15, 23, 42, 0.14),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.98);
   }
   #mp-panel-btn.open {
-    background: linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 0.66) 0%,
-      rgba(255, 252, 248, 0.44) 55%,
-      rgba(255, 255, 255, 0.56) 100%
-    );
-    border-color: rgba(232, 93, 42, 0.46);
+    background: rgba(255, 255, 255, 0.86);
+    border-color: rgba(255, 107, 43, 0.48);
     color: var(--ft-orange);
     box-shadow:
-      0 14px 36px rgba(232, 93, 42, 0.20),
-      inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
+      0 14px 32px rgba(255, 107, 43, 0.20),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
   }
   #mp-panel-btn svg {
     width: 15px;
@@ -1167,29 +1147,21 @@
     width: 240px;
     padding: 8px;
     border-radius: 22px;
-    background: linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 0.56) 0%,
-      rgba(255, 252, 248, 0.34) 55%,
-      rgba(255, 255, 255, 0.46) 100%
-    );
-    border: 1px solid rgba(255, 255, 255, 0.72);
-    backdrop-filter: blur(18px) saturate(210%) brightness(1.08);
-    -webkit-backdrop-filter: blur(18px) saturate(210%) brightness(1.08);
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
     box-shadow:
-      0 18px 44px rgba(15, 12, 10, 0.22),
-      0 4px 12px rgba(15, 12, 10, 0.08),
-      inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
-      inset 1px 0 1px rgba(255, 255, 255, 0.52),
-      inset 0 -1.5px 2px rgba(255, 255, 255, 0.24);
-    color: #181412;
+      0 20px 44px rgba(15, 23, 42, 0.14),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+    color: #1F2937;
   }
   #mp-panel-menu.visible {
     display: block;
-    animation: mpGlassPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: mpGlassPop 0.40s var(--ios-spring);
   }
   @keyframes mpGlassPop {
-    from { opacity: 0; transform: translateY(6px) scale(0.96); }
+    from { opacity: 0; transform: translateY(10px) scale(0.96); }
     to   { opacity: 1; transform: translateY(0) scale(1); }
   }
   .mp-pm-head {
@@ -1214,7 +1186,7 @@
     text-align: left;
     cursor: pointer;
     font-family: inherit;
-    transition: background 0.15s ease;
+    transition: background 0.30s var(--ios-spring);
   }
   .mp-pm-item:hover {
     background: rgba(255, 255, 255, 0.62);
@@ -1234,13 +1206,13 @@
     width: 21px;
     height: 21px;
     border-radius: 7px;
-    border: 1.5px solid rgba(28, 25, 23, 0.22);
+    border: 1.5px solid rgba(15, 23, 42, 0.22);
     background: rgba(255, 255, 255, 0.72);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: all 0.34s var(--ios-spring);
   }
   .mp-pm-check svg {
     width: 13px;
@@ -1252,12 +1224,12 @@
     stroke-linejoin: round;
     opacity: 0;
     transform: scale(0.6);
-    transition: opacity 0.14s ease, transform 0.16s ease;
+    transition: opacity 0.28s var(--ios-spring), transform 0.34s var(--ios-spring-bounce);
   }
   .mp-pm-item.checked .mp-pm-check {
     background: linear-gradient(180deg, var(--ft-orange-hi) 0%, var(--ft-orange-lo) 100%);
     border-color: var(--ft-orange);
-    box-shadow: 0 2px 8px rgba(232, 93, 42, 0.35);
+    box-shadow: 0 2px 8px rgba(255, 107, 43, 0.35);
   }
   .mp-pm-item.checked .mp-pm-check svg {
     opacity: 1;
@@ -1265,10 +1237,10 @@
   }
   .mp-table-bar {
     padding: 8px 14px;
-    background: rgba(255, 253, 250, 0.50);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.78);
-    backdrop-filter: blur(16px) saturate(185%);
-    -webkit-backdrop-filter: blur(16px) saturate(185%);
+    background: rgba(255, 255, 255, 0.48);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1322,7 +1294,7 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    background: rgba(255, 252, 248, 0.72);
+    background: rgba(255, 255, 255, 0.78);
     backdrop-filter: blur(14px) saturate(170%);
     -webkit-backdrop-filter: blur(14px) saturate(170%);
     color: var(--ft-muted);
@@ -1332,7 +1304,7 @@
     letter-spacing: 0.04em;
     text-align: left;
     padding: 7px 10px 7px 8px;
-    border-bottom: 1px solid rgba(28, 22, 18, 0.08);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1613,27 +1585,35 @@
     display: none !important;
   }
 
-  /* Smooth floating satellite hover card (matches #sat-detail-card dark glass aesthetic, pointer-events:none!) */
+  /* Smooth floating satellite hover card (Apple iOS Liquid Glass, Light & Dark Mode) */
   #sat-hover-card {
     position: fixed;
     top: 0;
     left: 0;
     z-index: 68;
-    min-width: 242px;
-    max-width: 295px;
-    padding: 10px 12px;
-    border-radius: 13px;
-    background: rgba(15, 20, 28, 0.90);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    color: #e2e8f0;
-    font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+    min-width: 244px;
+    max-width: 300px;
+    padding: 12px 14px;
+    border-radius: 18px;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
     pointer-events: none;
     opacity: 0;
     transform: translate3d(0, 6px, 0) scale(0.95);
-    transition: opacity 0.16s cubic-bezier(0.22, 1, 0.36, 1), transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 0.24s var(--ios-spring), transform 0.28s var(--ios-spring);
+  }
+  body.theme-light #sat-hover-card {
+    background: rgba(255, 255, 255, 0.74);
+    border: 1px solid rgba(255, 255, 255, 0.90);
+    box-shadow: 0 16px 38px rgba(15, 23, 42, 0.12), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+    color: #1F2937;
+  }
+  body.theme-dark #sat-hover-card {
+    background: rgba(16, 18, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 20px 46px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    color: rgba(255, 255, 255, 0.92);
   }
   #sat-hover-card.visible {
     opacity: 1;
@@ -1642,42 +1622,74 @@
   .shc-head {
     display: flex;
     align-items: center;
-    gap: 7px;
-    margin-bottom: 6px;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 7px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
   }
-  .shc-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
+  body.theme-dark .shc-head {
+    border-bottom-color: rgba(255, 255, 255, 0.10);
   }
   .shc-name {
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
-    color: #f8fafc;
-    letter-spacing: 0.01em;
+    letter-spacing: -0.01em;
+    color: #0F172A;
+  }
+  body.theme-dark .shc-name {
+    color: #FFFFFF;
   }
   .shc-grid {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 2.5px 10px;
-    font-size: 10.5px;
-    font-family: Consolas, 'JetBrains Mono', monospace;
-    color: #cbd5e1;
+    gap: 5px 16px;
+    font-size: 11px;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    color: #1F2937;
+    align-items: baseline;
+  }
+  .shc-grid > span:nth-child(even) {
+    text-align: right;
+    font-weight: 600;
+  }
+  body.theme-dark .shc-grid {
+    color: rgba(255, 255, 255, 0.92);
   }
   .shc-k {
-    color: #64748b;
+    color: #64748B;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  body.theme-dark .shc-k {
+    color: rgba(235, 230, 220, 0.58);
+  }
+  .shc-st-ok,
+  .shc-st-warn,
+  .shc-st-bad,
+  .shc-st-nlos {
+    color: inherit;
+    font-weight: 600;
   }
   .shc-peers {
-    margin-top: 6px;
-    padding-top: 5px;
-    border-top: 1px solid rgba(148, 163, 184, 0.18);
-    font-size: 10px;
-    color: #94a3b8;
-    line-height: 1.38;
+    margin-top: 8px;
+    padding-top: 7px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    font-size: 10.5px;
+    color: #64748B;
+    line-height: 1.45;
   }
   .shc-peers strong {
-    color: #e2e8f0;
+    color: #1F2937;
+    font-weight: 600;
+  }
+  body.theme-dark .shc-peers {
+    border-top-color: rgba(255, 255, 255, 0.10);
+    color: rgba(235, 230, 220, 0.62);
+  }
+  body.theme-dark .shc-peers strong {
+    color: #FFFFFF;
   }
 
   /* =========================================================================
@@ -1716,6 +1728,14 @@
   body.home-resizing #sim-control-bar {
     transition: none !important;
   }
+  body.home-card-interacting,
+  body.home-card-interacting * {
+    user-select: none !important;
+  }
+  body.home-card-interacting #pymaplibregl,
+  body.home-card-interacting #wind-canvas {
+    pointer-events: none !important;
+  }
   body.mission-active #home-panel-wrap,
   body.mission-active #home-sidebar,
   body.mission-active #home-resize-sidebar {
@@ -1730,7 +1750,7 @@
     bottom: 18px;
     z-index: 9998;
     user-select: none;
-    transition: right 0.22s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: right 0.50s var(--ios-spring), bottom 0.44s var(--ios-spring);
   }
   body.app-entered:not(.mission-active) #home-panel-wrap {
     display: block;
@@ -1764,7 +1784,7 @@
     align-items: center;
     gap: 7px;
     cursor: pointer;
-    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    transition: transform 0.36s var(--ios-spring), background 0.34s var(--ios-spring), box-shadow 0.34s var(--ios-spring), border-color 0.34s var(--ios-spring);
   }
   #home-panel-btn:hover {
     transform: translateY(-1px) scale(1.03);
@@ -1836,7 +1856,7 @@
   }
   #home-panel-menu.visible {
     display: block;
-    animation: mpGlassPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: mpGlassPop 0.40s var(--ios-spring);
   }
   #home-panel-menu .mp-pm-item[aria-checked="true"] .mp-pm-check {
     background: linear-gradient(180deg, var(--ft-orange-hi) 0%, var(--ft-orange-lo) 100%);
@@ -1873,7 +1893,7 @@
     justify-content: center;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.14s ease, color 0.14s ease, transform 0.18s ease;
+    transition: background 0.30s var(--ios-spring), color 0.30s var(--ios-spring), transform 0.34s var(--ios-spring);
   }
   .mp-pm-expand:hover {
     background: rgba(255, 255, 255, 0.52);
@@ -1887,7 +1907,7 @@
     stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
-    transition: transform 0.18s ease;
+    transition: transform 0.38s var(--ios-spring);
   }
   .mp-pm-expand.open svg {
     transform: rotate(180deg);
@@ -1902,6 +1922,7 @@
   }
   .mp-pm-sublist.open {
     display: flex;
+    animation: mpGlassPop 0.38s var(--ios-spring);
   }
   .mp-pm-subitem {
     appearance: none;
@@ -1919,7 +1940,7 @@
     color: rgba(28, 25, 23, 0.80);
     cursor: pointer;
     text-align: left;
-    transition: background 0.14s ease;
+    transition: background 0.28s var(--ios-spring);
   }
   .mp-pm-subitem:hover {
     background: rgba(255, 255, 255, 0.50);
@@ -1933,7 +1954,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.14s ease;
+    transition: all 0.30s var(--ios-spring);
   }
   .mp-pm-subcheck svg {
     width: 9px;
@@ -1977,25 +1998,25 @@
   }
   .ekf-leg-dot::before {
     content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #F16A36;
-    box-shadow: 0 0 6px rgba(241, 106, 54, 0.55);
+    width: 14px;
+    height: 3px;
+    border-radius: 99px;
+    background: #FF6B2B;
+    box-shadow: 0 0 8px rgba(255, 107, 43, 0.55);
   }
   .ekf-leg-line {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     color: #57534E;
   }
   .ekf-leg-line::before {
     content: "";
-    width: 11px;
-    height: 2px;
+    width: 14px;
+    height: 3px;
     border-radius: 99px;
-    background: #FFFFFF;
-    box-shadow: 0 0 0 1px rgba(120, 113, 108, 0.30);
+    background: #64748B;
+    box-shadow: 0 0 0 1px rgba(100, 116, 139, 0.24);
   }
   .ekf-card-meta-line {
     font-size: 9.5px;
@@ -2169,7 +2190,7 @@
   }
   #home-search-results.visible {
     display: block;
-    animation: mpGlassPop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: mpGlassPop 0.36s var(--ios-spring);
   }
   .hsr-item {
     appearance: none;
@@ -2236,7 +2257,7 @@
     justify-content: center;
     cursor: pointer;
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+    transition: transform 0.34s var(--ios-spring), background 0.34s var(--ios-spring), border-color 0.34s var(--ios-spring);
   }
   #home-notif-btn:hover,
   #home-notif-btn.open {
@@ -2285,7 +2306,7 @@
   }
   #home-notif-popover.visible {
     display: block;
-    animation: mpGlassPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: mpGlassPop 0.38s var(--ios-spring);
   }
   .hn-head {
     display: flex;
@@ -2737,7 +2758,7 @@
     right: calc(var(--home-side-w) - 2px);
   }
   body.theme-dark:not(.mission-active) #home-resize-sidebar::after {
-    background: rgba(255, 255, 255, 0.28);
+    display: none;
   }
   body.theme-dark:not(.mission-active) .home-side-header {
     background: rgba(255, 255, 255, 0.03);
@@ -2781,8 +2802,17 @@
   body.theme-dark:not(.mission-active) .ekf-sub-head span {
     color: rgba(235, 230, 220, 0.58);
   }
+  body.theme-dark:not(.mission-active) .ekf-leg-line::before {
+    background: #FFFFFF;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
+  }
   body.theme-dark:not(.mission-active) .home-card-close {
-    color: rgba(235, 230, 220, 0.45);
+    color: rgba(235, 230, 220, 0.50);
+  }
+  body.theme-dark:not(.mission-active) .home-card.is-detached {
+    background: rgba(16, 18, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
   body.theme-dark:not(.mission-active) .home-ctrl-row {
     border-top-color: rgba(255, 255, 255, 0.08);
@@ -2861,150 +2891,7 @@
      Strictly scoped to Home 3D (:not(.mission-active)); Mission untouched!
      ========================================================================= */
   /* 1) Unified Full-Width Floating Top Capsule Bar (#home-topbar) */
-  #home-topbar {
-    display: none;
-    position: fixed;
-    top: 14px;
-    left: 16px;
-    right: 16px;
-    height: 52px;
-    z-index: 9997;
-    padding: 0 12px 0 14px;
-    border-radius: 9999px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    user-select: none;
-    transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-  }
-  body.app-entered:not(.mission-active) #home-topbar {
-    display: flex;
-  }
-  body.theme-dark:not(.mission-active) #home-topbar {
-    background: rgba(16, 18, 22, 0.58);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    backdrop-filter: blur(28px) saturate(165%);
-    -webkit-backdrop-filter: blur(28px) saturate(165%);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  }
-  body.theme-light:not(.mission-active) #home-topbar {
-    background: rgba(255, 255, 255, 0.62);
-    border: 1px solid rgba(255, 255, 255, 0.86);
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
-    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.08), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
-  }
-  #home-topbar #home-top-left,
-  #home-topbar #home-top-right {
-    position: static !important;
-    top: auto !important;
-    left: auto !important;
-    right: auto !important;
-    display: flex !important;
-    align-items: center;
-    gap: 10px;
-  }
-  body.app-entered:not(.mission-active) #center-mode-pill {
-    top: 14px !important;
-    left: 50% !important;
-    height: 52px;
-    padding: 0 10px;
-    gap: 28px;
-    z-index: 9999;
-  }
-  body.app-entered:not(.mission-active) .pill-tab {
-    font-size: 14px;
-    font-weight: 600;
-    padding: 6px 4px 10px 4px;
-  }
-  body.app-entered:not(.mission-active) .pill-tab::after {
-    left: 50%;
-    right: auto;
-    bottom: 2px;
-    width: 5px;
-    height: 5px;
-    margin-left: -2.5px;
-    border-radius: 50%;
-    background: #FF6B2B;
-    box-shadow: 0 0 8px rgba(255, 107, 43, 0.72);
-    transform: scale(0);
-    transform-origin: center;
-  }
-  body.app-entered:not(.mission-active) .pill-tab.active::after {
-    transform: scale(1);
-    opacity: 1;
-  }
-  body.app-entered.theme-dark:not(.mission-active) .pill-tab {
-    color: rgba(255, 255, 255, 0.60);
-    text-shadow: none;
-  }
-  body.app-entered.theme-dark:not(.mission-active) .pill-tab.active span,
-  body.app-entered.theme-dark:not(.mission-active) .pill-tab:hover span {
-    background: none;
-    color: #FFFFFF;
-    filter: none;
-  }
-  body.app-entered.theme-light:not(.mission-active) .pill-tab {
-    color: #64748B;
-    text-shadow: none;
-  }
-  body.app-entered.theme-light:not(.mission-active) .pill-tab.active span,
-  body.app-entered.theme-light:not(.mission-active) .pill-tab:hover span {
-    background: none;
-    color: #FF6B2B;
-    filter: none;
-  }
-  #home-topbar #home-search-pill {
-    height: 34px;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    box-shadow: none;
-  }
-  body.theme-dark:not(.mission-active) #home-topbar #home-search-pill {
-    background: rgba(255, 255, 255, 0.065);
-    border-color: rgba(255, 255, 255, 0.12);
-  }
-  body.theme-light:not(.mission-active) #home-topbar #home-search-pill {
-    background: rgba(15, 23, 42, 0.045);
-    border-color: rgba(15, 23, 42, 0.09);
-  }
-  #home-topbar #home-notif-btn,
-  #home-topbar #home-ops-pill {
-    height: 34px;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    box-shadow: none;
-  }
-  #home-topbar #home-notif-btn {
-    width: 34px;
-  }
-  body.theme-dark:not(.mission-active) #home-topbar #home-notif-btn,
-  body.theme-dark:not(.mission-active) #home-topbar #home-ops-pill {
-    background: rgba(255, 255, 255, 0.065);
-    border-color: rgba(255, 255, 255, 0.12);
-  }
-  body.theme-light:not(.mission-active) #home-topbar #home-notif-btn,
-  body.theme-light:not(.mission-active) #home-topbar #home-ops-pill {
-    background: rgba(255, 255, 255, 0.72);
-    border-color: rgba(15, 23, 42, 0.09);
-  }
-  .home-ops-badge {
-    font-size: 10px;
-    font-weight: 600;
-    padding: 3px 9px;
-    border-radius: 9999px;
-    white-space: nowrap;
-  }
-  body.theme-dark:not(.mission-active) .home-ops-badge {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: rgba(255, 255, 255, 0.86);
-  }
-  body.theme-light:not(.mission-active) .home-ops-badge {
-    background: rgba(15, 23, 42, 0.055);
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    color: #334155;
-  }
+  /* Home uses the same minimalist top-center Home | Mission navbar (#center-mode-pill) as Mission */
 
   /* 2) Full-Bleed 3D Earth Globe Behind Floating Studio Panel in BOTH Dark & Light Mode */
   body.app-entered.home-panel-docked:not(.mission-active) #pymaplibregl,
@@ -3020,8 +2907,8 @@
     display: block;
   }
 
-  /* 3) Slim Floating Vertical Capsule Left Dock in BOTH Dark & Light Mode */
-  body:not(.mission-active) #side-glass-dock {
+  /* 3) Slim Floating Vertical Capsule Left Dock in Home (Dark/Light) & Mission (Light-Only) */
+  #side-glass-dock {
     left: 16px;
     width: 56px;
     height: auto;
@@ -3032,8 +2919,8 @@
     backdrop-filter: blur(28px) saturate(170%);
     -webkit-backdrop-filter: blur(28px) saturate(170%);
   }
-  body:not(.mission-active) #side-dock-glass,
-  body:not(.mission-active) #side-dock-rim {
+  #side-dock-glass,
+  #side-dock-rim {
     display: none;
   }
   body.theme-dark:not(.mission-active) #side-glass-dock {
@@ -3041,27 +2928,30 @@
     border: 1px solid rgba(255, 255, 255, 0.16);
     box-shadow: 0 20px 46px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
-  body.theme-light:not(.mission-active) #side-glass-dock {
+  body.theme-light #side-glass-dock,
+  body.mission-active #side-glass-dock {
     background: rgba(255, 255, 255, 0.62);
     border: 1px solid rgba(255, 255, 255, 0.86);
     box-shadow: 0 16px 36px rgba(15, 23, 42, 0.10), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
   }
-  body:not(.mission-active) .dock-btn {
+  .dock-btn {
     width: 42px;
     height: 42px;
     box-shadow: none;
   }
-  body.theme-light:not(.mission-active) .dock-btn {
+  body.theme-light .dock-btn,
+  body.mission-active .dock-btn {
     background: rgba(255, 255, 255, 0.45);
     border: 1px solid rgba(15, 23, 42, 0.06);
     color: #334155;
   }
-  body.theme-light:not(.mission-active) .dock-btn:hover {
+  body.theme-light .dock-btn:hover,
+  body.mission-active .dock-btn:hover {
     background: rgba(255, 107, 43, 0.12);
     border-color: rgba(255, 107, 43, 0.34);
     color: #FF6B2B;
   }
-  body:not(.mission-active) .dock-btn.open {
+  .dock-btn.open {
     background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
     border-color: rgba(255, 255, 255, 0.36) !important;
     color: #FFFFFF !important;
@@ -3069,7 +2959,7 @@
   }
 
   /* 4) Left Floating Glass Popover Card (#dock-popover) */
-  body:not(.mission-active) #dock-popover {
+  #dock-popover {
     left: 84px;
     border-radius: 22px;
     backdrop-filter: blur(28px) saturate(170%);
@@ -3079,13 +2969,15 @@
     background: rgba(16, 18, 22, 0.64);
     border: 1px solid rgba(255, 255, 255, 0.16);
   }
-  body.theme-light:not(.mission-active) #dock-popover {
+  body.theme-light #dock-popover,
+  body.mission-active #dock-popover {
     background: rgba(255, 255, 255, 0.68);
     border: 1px solid rgba(255, 255, 255, 0.88);
     box-shadow: 0 20px 44px rgba(15, 23, 42, 0.12), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
     color: #1F2937;
   }
-  body:not(.mission-active) [data-theme].chip-btn.active {
+  [data-theme].chip-btn.active,
+  body.mission-active .chip-btn.active {
     background: rgba(255, 107, 43, 0.14) !important;
     border: 1.5px solid #FF6B2B !important;
     color: #FF6B2B !important;
@@ -3094,7 +2986,7 @@
   body.theme-dark:not(.mission-active) [data-theme].chip-btn.active {
     color: #FFFFFF !important;
   }
-  body:not(.mission-active) .ios-switch.on {
+  .ios-switch.on {
     background: #FF6B2B !important;
     box-shadow: 0 0 12px rgba(255, 107, 43, 0.40);
   }
@@ -3141,6 +3033,11 @@
     border: 1px solid rgba(255, 255, 255, 0.86);
     border-radius: 18px;
     box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  }
+  body.theme-light:not(.mission-active) .home-card.is-detached {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.94);
+    box-shadow: 0 20px 48px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.98);
   }
   body.theme-light:not(.mission-active) .gnss-dop-box,
   body.theme-light:not(.mission-active) .gnss-const-pill {
@@ -3230,25 +3127,10 @@
   }
   #home-resize-sidebar:hover::before,
   #home-resize-sidebar.active::before {
-    background: var(--ft-orange);
+    background: transparent;
   }
   #home-resize-sidebar::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 2px;
-    width: 4px;
-    height: 36px;
-    transform: translateY(-50%);
-    border-radius: 9999px;
-    background: #C9BFAE;
-    opacity: 0.72;
-    transition: background 0.14s ease, opacity 0.14s ease, transform 0.14s ease;
-  }
-  #home-resize-sidebar:hover::after,
-  #home-resize-sidebar.active::after {
-    background: var(--ft-orange);
-    opacity: 1;
+    display: none;
   }
 
   /* Flexible Home Panel (1:1 BRANJA Organic Orange-Cream-White Mesh + Liquid Glass Cards) */
@@ -3277,7 +3159,7 @@
   }
   body.app-entered.home-panel-open:not(.mission-active) #home-sidebar {
     display: flex;
-    animation: mpGlassPop 0.20s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: mpGlassPop 0.46s var(--ios-spring);
   }
   #home-sidebar.floating {
     bottom: auto;
@@ -3409,6 +3291,8 @@
     gap: 6px;
     margin-bottom: 9px;
     cursor: grab;
+    touch-action: none;
+    user-select: none;
   }
   .home-card-head:active {
     cursor: grabbing;
@@ -3440,8 +3324,128 @@
     cursor: pointer;
   }
   .home-card-close:hover {
-    background: rgba(232, 93, 42, 0.10);
+    background: rgba(255, 107, 43, 0.12);
     color: var(--ft-orange);
+  }
+  .home-card.home-floating {
+    position: fixed !important;
+    z-index: 10050 !important;
+    margin: 0 !important;
+    pointer-events: none !important;
+    border-color: rgba(255, 107, 43, 0.58) !important;
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.34), 0 6px 16px rgba(255, 107, 43, 0.16) !important;
+    backdrop-filter: blur(16px) saturate(155%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(155%) !important;
+    transform: scale(1.025) rotate(0.4deg);
+    transition: box-shadow 0.36s var(--ios-spring), border-color 0.34s var(--ios-spring), transform 0.38s var(--ios-spring), width 0.44s var(--ios-spring);
+  }
+  .home-card.home-settling {
+    transition: left 0.46s var(--ios-spring), top 0.46s var(--ios-spring), width 0.46s var(--ios-spring), height 0.46s var(--ios-spring), transform 0.46s var(--ios-spring), box-shadow 0.42s var(--ios-spring) !important;
+    transform: scale(1) rotate(0deg) !important;
+  }
+  .home-card-placeholder {
+    border-radius: 14px;
+    border: 1.5px dashed rgba(255, 107, 43, 0.52);
+    background: rgba(255, 107, 43, 0.08);
+    box-sizing: border-box;
+    flex-shrink: 0;
+    transition: height 0.40s var(--ios-spring);
+  }
+  .home-card.is-detached {
+    position: fixed;
+    z-index: 26;
+    margin: 0;
+    max-height: calc(100vh - 88px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    backdrop-filter: blur(28px) saturate(165%);
+    -webkit-backdrop-filter: blur(28px) saturate(165%);
+    transition: border-color 0.34s var(--ios-spring), box-shadow 0.34s var(--ios-spring);
+    will-change: transform, left, top;
+  }
+  #home-dock-dropzone {
+    position: fixed;
+    top: 72px;
+    right: 16px;
+    bottom: 66px;
+    width: var(--home-side-w, 312px);
+    border-radius: 22px;
+    border: 1.5px dashed rgba(255, 107, 43, 0.62);
+    background: rgba(255, 107, 43, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 18px 46px rgba(255, 107, 43, 0.12), inset 0 0 28px rgba(255, 107, 43, 0.08);
+    z-index: 25;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transform: translateX(14px) scale(0.975);
+    transition: opacity 0.38s var(--ios-spring), transform 0.44s var(--ios-spring);
+  }
+  #home-dock-dropzone.visible {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  #home-dock-dropzone span {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #FF6B2B;
+    background: rgba(16, 18, 22, 0.72);
+    border: 1px solid rgba(255, 107, 43, 0.35);
+    padding: 6px 12px;
+    border-radius: 999px;
+  }
+  body.theme-light:not(.mission-active) #home-dock-dropzone span {
+    background: rgba(255, 255, 255, 0.88);
+  }
+  .home-card.is-detached::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  .home-card.is-detached::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 10px 0;
+  }
+  .home-card.is-detached::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.36);
+    border-radius: 9999px;
+  }
+  .home-card.is-detached::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 107, 43, 0.72);
+  }
+  .home-card.is-detached::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  body.theme-dark:not(.mission-active) .home-card.is-detached::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.22);
+  }
+  body.theme-light:not(.mission-active) .home-card.is-detached::-webkit-scrollbar-thumb {
+    background: rgba(15, 23, 42, 0.18);
+  }
+  body.mission-active .home-card.is-detached {
+    display: none !important;
+  }
+  .home-card.is-detached.home-graph-card {
+    flex-direction: column;
+  }
+  .home-card.is-detached.home-graph-card.active {
+    display: flex;
+  }
+  .home-card.is-detached.home-graph-card .ekf-sub-slot {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .home-card.is-detached.home-graph-card .ekf-sub-canvas {
+    flex: 1;
+    min-height: 150px;
+    height: 100%;
   }
   .home-ctrl-row {
     padding: 7px 0;
@@ -3862,12 +3866,12 @@
     opacity: 1;
     transform: scale(1);
     transition:
-      opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-      transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-      background 0.18s ease,
-      color 0.18s ease,
-      box-shadow 0.18s ease,
-      border-color 0.18s ease;
+      opacity 0.46s var(--ios-spring),
+      transform 0.48s var(--ios-spring),
+      background 0.32s var(--ios-spring),
+      color 0.32s var(--ios-spring),
+      box-shadow 0.32s var(--ios-spring),
+      border-color 0.32s var(--ios-spring);
   }
   body.app-entered #side-glass-dock .dock-btn:nth-of-type(1) { transition-delay: 0.24s, 0.24s, 0s, 0s, 0s, 0s; }
   body.app-entered #side-glass-dock .dock-btn:nth-of-type(2) { transition-delay: 0.30s, 0.30s, 0s, 0s, 0s, 0s; }
@@ -3913,7 +3917,7 @@
   }
   body.app-entered.home-show-playback:not(.mission-active) #sim-control-bar {
     display: flex;
-    animation: simBarRise 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: simBarRise 0.48s var(--ios-spring);
   }
   @keyframes simBarRise {
     from { opacity: 0; transform: translate(-50%, 16px); }
@@ -4477,135 +4481,48 @@
 <div id="sat-detail-card"></div>
 <div id="sat-hover-card" aria-hidden="true"></div>
 
-<!-- Unified Full-Width Floating iOS Liquid Glass Top Navigation Bar (Home 3D) -->
-<header id="home-topbar" aria-label="Studio Top Navigation">
-  <div id="home-top-left" aria-label="Brand and Search">
-    <div class="home-brand-lockup">
-      <span class="home-brand-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M12 2L3 7l9 4 9-4-9-5zm0 7l-6-2.7V13c0 4.2 3.1 7.6 6 9 2.9-1.4 6-4.8 6-9V6.3L12 9z"/></svg>
-      </span>
-      <span>Studio</span>
-    </div>
-    <div id="home-search-wrap">
-      <div id="home-search-pill">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
-        <input id="home-search-input" type="search" placeholder="Search satellites, coords, panels..." autocomplete="off" spellcheck="false" />
-      </div>
-      <div id="home-search-results" role="listbox" aria-label="Search Results"></div>
-    </div>
-  </div>
-
-  <div id="home-top-right" aria-label="Alerts and Theme">
-    <div id="home-notif-wrap">
-      <button id="home-notif-btn" type="button" aria-label="System Alerts" aria-expanded="false" title="Recent Alerts">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-        </svg>
-        <span id="home-notif-dot" class="unread" aria-hidden="true"></span>
-      </button>
-      <div id="home-notif-popover" role="dialog" aria-label="Recent Alerts">
-        <div class="hn-head">
-          <span class="hn-title">Recent Alerts</span>
-          <button id="home-notif-markread" type="button">Mark read</button>
-        </div>
-        <div id="home-notif-list" class="feed-list"></div>
-      </div>
-    </div>
-    <button id="home-ops-pill" type="button" title="Click to toggle Dark 3D / Light 3D">
-      <span class="home-ops-avatar" aria-hidden="true">FO</span>
-      <span class="home-ops-text">
-        <span class="home-ops-name">Flight Ops</span>
-        <span class="home-ops-role" style="font-size:9px;opacity:0.62;">INS / GNSS</span>
-      </span>
-      <span id="home-ops-sub" class="home-ops-badge">Dark 3D &middot; INS/GNSS</span>
-    </button>
-  </div>
-</header>
+<!-- Home uses the same minimalist top-center Home | Mission navbar (#center-mode-pill) as Mission -->
 
 <!-- Home 3D iPhone Liquid Glass "Panel" Switcher (bottom-right of 3D viewport) -->
 <div id="home-panel-wrap">
   <div id="home-panel-menu" role="menu" aria-label="Home 3D Panels">
     <div class="mp-pm-head">Panel</div>
     <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="gnss">
-      <div>
-        <div class="mp-pm-label">GNSS Receiver</div>
-        <div class="mp-pm-sub">HDOP/VDOP/PDOP &amp; Skyplot</div>
-      </div>
+      <div class="mp-pm-label">GNSS Receiver</div>
       <span class="mp-pm-check" aria-hidden="true">
         <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
       </span>
     </button>
     <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="signal">
-      <div>
-        <div class="mp-pm-label">Signal &amp; Tracking</div>
-        <div class="mp-pm-sub">Sine wave, coverage, mask &amp; SVs</div>
-      </div>
+      <div class="mp-pm-label">Signal &amp; Tracking</div>
       <span class="mp-pm-check" aria-hidden="true">
         <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
       </span>
     </button>
     <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="playback">
-      <div>
-        <div class="mp-pm-label">Mission Playback</div>
-        <div class="mp-pm-sub">Start/Stop &amp; timeline slider</div>
-      </div>
+      <div class="mp-pm-label">Mission Playback</div>
       <span class="mp-pm-check" aria-hidden="true">
         <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
       </span>
     </button>
     <div class="mp-pm-group-row">
       <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="ekf">
-        <div>
-          <div class="mp-pm-label">EKF Graphs</div>
-          <div class="mp-pm-sub">Orange ESKF &middot; Live GNSS</div>
-        </div>
+        <div class="mp-pm-label">Graph</div>
         <span class="mp-pm-check" aria-hidden="true">
           <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
         </span>
       </button>
-      <button class="mp-pm-expand" type="button" data-sublist-expand="ekf" aria-label="Expand EKF sub-panels" title="Sub-panel EKF">
+      <button class="mp-pm-expand" type="button" data-sublist-expand="ekf" aria-label="Expand Graph sub-panels" title="Sub-panel Graph">
         <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
     </div>
     <div class="mp-pm-sublist" id="sublist-ekf">
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="ekf:map"><span>Trajectory Map</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="ekf:vN"><span>Velocity vN</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="ekf:vE"><span>Velocity vE</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="ekf:vD"><span>Velocity vD</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="ekf:height"><span>Height (Alt)</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:map"><span>Trajectory Map</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:vN"><span>Velocity North</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:vE"><span>Velocity East</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:vD"><span>Velocity Down</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:height"><span>Height (Altitude)</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
     </div>
-
-    <div class="mp-pm-group-row">
-      <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="gnssGraph">
-        <div>
-          <div class="mp-pm-label">GNSS Graphs</div>
-          <div class="mp-pm-sub">White raw GNSS &middot; Live epochs</div>
-        </div>
-        <span class="mp-pm-check" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-        </span>
-      </button>
-      <button class="mp-pm-expand" type="button" data-sublist-expand="gnss" aria-label="Expand GNSS sub-panels" title="Sub-panel GNSS">
-        <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
-      </button>
-    </div>
-    <div class="mp-pm-sublist" id="sublist-gnss">
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:map"><span>Trajectory Map</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:vN"><span>Velocity vN</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:vE"><span>Velocity vE</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:vD"><span>Velocity vD</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:height"><span>Height (Alt)</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-    </div>
-    <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="feed">
-      <div>
-        <div class="mp-pm-label">System Alerts</div>
-        <div class="mp-pm-sub">Live GNSS, Wind &amp; Mission feed</div>
-      </div>
-      <span class="mp-pm-check" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-      </span>
-    </button>
   </div>
   <button id="home-panel-btn" type="button" aria-haspopup="true" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -4642,12 +4559,12 @@
   <div class="home-side-scroll" id="home-cards-list">
     <!-- Card 1: GNSS Receiver HUD -->
     <section class="home-card" id="home-card-gnss" data-home-card="gnss">
-      <div class="home-card-head" title="Drag to reorder card">
+      <div class="home-card-head" title="Drag to reorder or pull outside Panel">
         <span class="home-card-title-wrap">
           <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
           <span class="home-card-title">GNSS Receiver</span>
         </span>
-        <div style="display:flex;align-items:center;gap:6px;">
+        <div style="display:flex;align-items:center;gap:5px;">
           <span id="gnss-hud-fix" class="gnss-fix-badge">WAITING</span>
           <button class="home-card-close" type="button" data-home-card-close="gnss" aria-label="Hide GNSS Receiver">&times;</button>
         </div>
@@ -4676,43 +4593,33 @@
           </div>
         </div>
         <div id="gnss-sel-box"></div>
-        <div class="gnss-slot-meter" aria-label="Tracked SV Channel Utilization">
-          <div class="gnss-slot-head">
-            <span>Channels filled <strong id="gnss-slot-ratio">0/16</strong></span>
-            <strong id="gnss-slot-pct">0%</strong>
-          </div>
-          <div class="gnss-slot-bars">
-            <div class="gnss-slot-seg"><span id="gnss-seg-0"></span></div>
-            <div class="gnss-slot-seg"><span id="gnss-seg-1"></span></div>
-            <div class="gnss-slot-seg"><span id="gnss-seg-2"></span></div>
-            <div class="gnss-slot-seg"><span id="gnss-seg-3"></span></div>
-          </div>
-        </div>
       </div>
     </section>
 
     <!-- Card 2: Signal & Tracking Controls -->
     <section class="home-card" id="home-card-signal" data-home-card="signal">
-      <div class="home-card-head" title="Drag to reorder card">
+      <div class="home-card-head" title="Drag to reorder or pull outside Panel">
         <span class="home-card-title-wrap">
           <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
           <span class="home-card-title">Signal &amp; Tracking</span>
         </span>
-        <button class="home-card-close" type="button" data-home-card-close="signal" aria-label="Hide Signal &amp; Tracking">&times;</button>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <button class="home-card-close" type="button" data-home-card-close="signal" aria-label="Hide Signal &amp; Tracking">&times;</button>
+        </div>
       </div>
       <div class="home-ctrl-row home-ctrl-flex">
         <div>
           <div class="home-ctrl-lbl">Signal Sine Wave (3D)</div>
           <div class="home-ctrl-sub">Animated white gradient waves</div>
         </div>
-        <button class="ios-switch" type="button" data-sync-switch="sw-gnss-rays" aria-label="Toggle 3D Signal Sine Wave"></button>
+        <button id="sw-gnss-rays" class="ios-switch" type="button" aria-label="Toggle 3D Signal Sine Wave"></button>
       </div>
       <div class="home-ctrl-row home-ctrl-flex">
         <div>
           <div class="home-ctrl-lbl">Satellite Coverage</div>
           <div class="home-ctrl-sub">Visibility footprint cone</div>
         </div>
-        <button class="ios-switch" type="button" data-sync-switch="sw-gnss-footprint" aria-label="Toggle Satellite Coverage"></button>
+        <button id="sw-gnss-footprint" class="ios-switch" type="button" aria-label="Toggle Satellite Coverage"></button>
       </div>
       <div class="home-ctrl-row">
         <div class="home-ctrl-lbl">Elevation Mask</div>
@@ -4733,17 +4640,14 @@
       </div>
     </section>
 
-    <!-- Card 3: EKF Graphs (Orange EKF + White GNSS overlay, inside Studio Panel) -->
-    <section class="home-card" id="home-card-ekf" data-home-card="ekf">
-      <div class="home-card-head" title="Drag to reorder card">
+    <!-- Card 3a: Trajectory Map -->
+    <section class="home-card home-graph-card" id="home-card-ekfMap" data-home-card="ekfMap">
+      <div class="home-card-head" title="Drag to reorder or pull outside Panel">
         <span class="home-card-title-wrap">
           <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
-          <span class="home-card-title">EKF Graphs</span>
+          <span class="home-card-title">Trajectory Map</span>
         </span>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <span id="ekf-card-status" class="ekf-status-chip">WAITING</span>
-          <button class="home-card-close" type="button" data-home-card-close="ekf" aria-label="Hide EKF Graphs">&times;</button>
-        </div>
+        <button class="home-card-close" type="button" data-home-card-close="ekfMap" aria-label="Hide Trajectory Map">&times;</button>
       </div>
       <div class="ekf-panel-top">
         <div class="ekf-panel-legend">
@@ -4751,85 +4655,91 @@
           <span class="ekf-leg-line">GNSS</span>
         </div>
       </div>
-      <div class="ekf-card-meta-line" id="ekf-card-meta">Live C++ ExtendedKF &middot; Event-driven GNSS</div>
-      <div class="ekf-sub-stack">
-        <div class="ekf-sub-slot" id="ekf-slot-ekf-map">
-          <div class="ekf-sub-head">Trajectory Map<span>Local E&ndash;N (m)</span></div>
-          <canvas class="ekf-sub-canvas map-canvas" data-ekf-grp="ekf" data-ekf-kind="map"></canvas>
-        </div>
-        <div class="ekf-sub-slot" id="ekf-slot-ekf-vN">
-          <div class="ekf-sub-head">Velocity vN<span>m/s</span></div>
-          <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="vN"></canvas>
-        </div>
-        <div class="ekf-sub-slot" id="ekf-slot-ekf-vE">
-          <div class="ekf-sub-head">Velocity vE<span>m/s</span></div>
-          <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="vE"></canvas>
-        </div>
-        <div class="ekf-sub-slot" id="ekf-slot-ekf-vD">
-          <div class="ekf-sub-head">Velocity vD<span>m/s</span></div>
-          <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="vD"></canvas>
-        </div>
-        <div class="ekf-sub-slot" id="ekf-slot-ekf-height">
-          <div class="ekf-sub-head">Height (Alt)<span>m</span></div>
-          <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="height"></canvas>
-        </div>
+      <div class="ekf-sub-slot" id="ekf-slot-ekf-map">
+        <canvas class="ekf-sub-canvas map-canvas" data-ekf-grp="ekf" data-ekf-kind="map"></canvas>
       </div>
     </section>
 
-    <!-- Card 4: GNSS Graphs (White GNSS + Orange EKF overlay, inside Studio Panel) -->
-    <section class="home-card" id="home-card-gnssGraph" data-home-card="gnssGraph">
-      <div class="home-card-head" title="Drag to reorder card">
+    <!-- Card 3b: Velocity North -->
+    <section class="home-card home-graph-card" id="home-card-ekfVn" data-home-card="ekfVn">
+      <div class="home-card-head" title="Drag to reorder or pull outside Panel">
         <span class="home-card-title-wrap">
           <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
-          <span class="home-card-title">GNSS Graphs</span>
+          <span class="home-card-title">Velocity North</span>
         </span>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <span id="gnss-card-status" class="ekf-status-chip">WAITING</span>
-          <button class="home-card-close" type="button" data-home-card-close="gnssGraph" aria-label="Hide GNSS Graphs">&times;</button>
-        </div>
+        <button class="home-card-close" type="button" data-home-card-close="ekfVn" aria-label="Hide Velocity North">&times;</button>
       </div>
       <div class="ekf-panel-top">
         <div class="ekf-panel-legend">
-          <span class="ekf-leg-line">GNSS</span>
           <span class="ekf-leg-dot">EKF</span>
+          <span class="ekf-leg-line">GNSS</span>
         </div>
       </div>
-      <div class="ekf-card-meta-line" id="gnss-card-meta">Event-driven GNSSConstellation</div>
-      <div class="ekf-sub-stack">
-        <div class="ekf-sub-slot" id="ekf-slot-gnss-map">
-          <div class="ekf-sub-head">Trajectory Map<span>Local E&ndash;N (m)</span></div>
-          <canvas class="ekf-sub-canvas map-canvas" data-ekf-grp="gnss" data-ekf-kind="map"></canvas>
-        </div>
-        <div class="ekf-sub-slot" id="ekf-slot-gnss-vN">
-          <div class="ekf-sub-head">Velocity vN<span>m/s</span></div>
-          <canvas class="ekf-sub-canvas" data-ekf-grp="gnss" data-ekf-kind="vN"></canvas>
-        </div>
-        <div class="ekf-sub-slot" id="ekf-slot-gnss-vE">
-          <div class="ekf-sub-head">Velocity vE<span>m/s</span></div>
-          <canvas class="ekf-sub-canvas" data-ekf-grp="gnss" data-ekf-kind="vE"></canvas>
-        </div>
-        <div class="ekf-sub-slot" id="ekf-slot-gnss-vD">
-          <div class="ekf-sub-head">Velocity vD<span>m/s</span></div>
-          <canvas class="ekf-sub-canvas" data-ekf-grp="gnss" data-ekf-kind="vD"></canvas>
-        </div>
-        <div class="ekf-sub-slot" id="ekf-slot-gnss-height">
-          <div class="ekf-sub-head">Height (Alt)<span>m</span></div>
-          <canvas class="ekf-sub-canvas" data-ekf-grp="gnss" data-ekf-kind="height"></canvas>
-        </div>
+      <div class="ekf-sub-slot" id="ekf-slot-ekf-vN">
+        <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="vN"></canvas>
       </div>
     </section>
 
-    <!-- Card 5: System Alerts Feed (Falco Recent Messages style inside Studio Panel) -->
-    <section class="home-card" id="home-card-feed" data-home-card="feed">
-      <div class="home-card-head" title="Drag to reorder card">
+    <!-- Card 3c: Velocity East -->
+    <section class="home-card home-graph-card" id="home-card-ekfVe" data-home-card="ekfVe">
+      <div class="home-card-head" title="Drag to reorder or pull outside Panel">
         <span class="home-card-title-wrap">
           <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
-          <span class="home-card-title">System Alerts</span>
+          <span class="home-card-title">Velocity East</span>
         </span>
-        <button class="home-card-close" type="button" data-home-card-close="feed" aria-label="Hide System Alerts">&times;</button>
+        <button class="home-card-close" type="button" data-home-card-close="ekfVe" aria-label="Hide Velocity East">&times;</button>
       </div>
-      <div id="home-feed-list" class="feed-list"></div>
+      <div class="ekf-panel-top">
+        <div class="ekf-panel-legend">
+          <span class="ekf-leg-dot">EKF</span>
+          <span class="ekf-leg-line">GNSS</span>
+        </div>
+      </div>
+      <div class="ekf-sub-slot" id="ekf-slot-ekf-vE">
+        <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="vE"></canvas>
+      </div>
     </section>
+
+    <!-- Card 3d: Velocity Down -->
+    <section class="home-card home-graph-card" id="home-card-ekfVd" data-home-card="ekfVd">
+      <div class="home-card-head" title="Drag to reorder or pull outside Panel">
+        <span class="home-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="home-card-title">Velocity Down</span>
+        </span>
+        <button class="home-card-close" type="button" data-home-card-close="ekfVd" aria-label="Hide Velocity Down">&times;</button>
+      </div>
+      <div class="ekf-panel-top">
+        <div class="ekf-panel-legend">
+          <span class="ekf-leg-dot">EKF</span>
+          <span class="ekf-leg-line">GNSS</span>
+        </div>
+      </div>
+      <div class="ekf-sub-slot" id="ekf-slot-ekf-vD">
+        <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="vD"></canvas>
+      </div>
+    </section>
+
+    <!-- Card 3e: Height (Altitude) -->
+    <section class="home-card home-graph-card" id="home-card-ekfHeight" data-home-card="ekfHeight">
+      <div class="home-card-head" title="Drag to reorder or pull outside Panel">
+        <span class="home-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="home-card-title">Height (Altitude)</span>
+        </span>
+        <button class="home-card-close" type="button" data-home-card-close="ekfHeight" aria-label="Hide Height (Altitude)">&times;</button>
+      </div>
+      <div class="ekf-panel-top">
+        <div class="ekf-panel-legend">
+          <span class="ekf-leg-dot">EKF</span>
+          <span class="ekf-leg-line">GNSS</span>
+        </div>
+      </div>
+      <div class="ekf-sub-slot" id="ekf-slot-ekf-height">
+        <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="height"></canvas>
+      </div>
+    </section>
+
   </div>
   <div id="home-float-resizer" title="Drag to resize panel"></div>
 </aside>
@@ -4960,14 +4870,6 @@
         </div>
         <button id="sw-geocolor" class="ios-switch on" type="button" aria-label="Toggle GeoColor Earth"></button>
       </div>
-      <div class="pop-row">
-        <div class="pop-title">Google Places 3D Labels</div>
-        <div class="pop-sub" id="pop-gkey-status">Using local OSM tiles (optional Google API key for full business &amp; house POIs)</div>
-        <div style="display:flex;gap:6px;margin-top:6px;">
-          <input id="inp-google-key" type="password" placeholder="Paste Google Maps API Key..." autocomplete="off" style="flex:1;min-width:0;height:30px;padding:0 9px;border-radius:9px;border:1px solid rgba(28,22,18,0.14);background:rgba(255,255,255,0.72);color:#1C1917;font-family:inherit;font-size:11px;outline:none;" />
-          <button id="btn-save-gkey" class="chip-btn active" type="button" style="height:30px;padding:0 11px;font-size:11px;">Save</button>
-        </div>
-      </div>
     </div>
     <div id="map-opts-mission" style="display:none">
       <div class="pop-row">
@@ -5009,46 +4911,6 @@
         <button class="chip-btn active" type="button" data-track-mode="arc">Arc</button>
         <button class="chip-btn" type="button" data-track-mode="full">Full 12h</button>
         <button class="chip-btn" type="button" data-track-mode="off">Off</button>
-      </div>
-    </div>
-    <div class="pop-row pop-row-flex">
-      <div>
-        <div class="pop-title">Signal Sine Wave (3D)</div>
-        <div class="pop-sub">Animated white gradient waves to satellites</div>
-      </div>
-      <button id="sw-gnss-rays" class="ios-switch" type="button" aria-label="Toggle 3D Satellite Signal Sine Wave"></button>
-    </div>
-    <div class="pop-row pop-row-flex">
-      <div>
-        <div class="pop-title">Satellite Coverage</div>
-        <div class="pop-sub">Visibility footprint cone (elev ≥ mask)</div>
-      </div>
-      <button id="sw-gnss-footprint" class="ios-switch" type="button" aria-label="Toggle Satellite Coverage Footprint"></button>
-    </div>
-    <div class="pop-row pop-row-flex">
-      <div>
-        <div class="pop-title">GNSS Receiver HUD</div>
-        <div class="pop-sub">Real-time HDOP/VDOP/PDOP &amp; Skyplot</div>
-      </div>
-      <button id="sw-gnss-hud" class="ios-switch" type="button" aria-label="Toggle GNSS Receiver HUD"></button>
-    </div>
-    <div class="pop-row">
-      <div class="pop-title">Elevation Mask</div>
-      <div class="pop-sub">Cutoff angle for DOP &amp; coverage cone</div>
-      <div class="chip-group">
-        <button class="chip-btn" type="button" data-gnss-mask="5">5°</button>
-        <button class="chip-btn active" type="button" data-gnss-mask="10">10°</button>
-        <button class="chip-btn" type="button" data-gnss-mask="15">15°</button>
-      </div>
-    </div>
-    <div class="pop-row">
-      <div class="pop-title">Receiver Active SVs</div>
-      <div class="pop-sub">Max satellites tracked in fix (PX4/u-blox realistic)</div>
-      <div class="chip-group">
-        <button class="chip-btn" type="button" data-gnss-maxch="12">12 SV</button>
-        <button class="chip-btn active" type="button" data-gnss-maxch="16">16 SV</button>
-        <button class="chip-btn" type="button" data-gnss-maxch="24">24 SV</button>
-        <button class="chip-btn" type="button" data-gnss-maxch="0">All</button>
       </div>
     </div>
   </div>
@@ -5684,7 +5546,7 @@
         "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
         "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
         "fill-extrusion-opacity": 0.95,
-        "fill-extrusion-vertical-gradient": true,
+        "fill-extrusion-vertical-gradient": isDark,
         "fill-extrusion-color": isDark
           ? [
               "step",
@@ -5695,8 +5557,8 @@
           : [
               "step",
               ["coalesce", ["get", "render_height"], ["get", "height"], 0],
-              "#D8DCE3",
-              30, "#F2E4C4"
+              "#EBF2F8",
+              30, "#F6E9CE"
             ]
       }
     };
@@ -5888,8 +5750,8 @@
     style.light = {
       anchor: "viewport",
       color: isDark ? "#F8FAFC" : "#FFFFFF",
-      intensity: isDark ? 0.55 : 0.42,
-      position: [1.35, 315, 42]
+      intensity: isDark ? 0.55 : 0.22,
+      position: isDark ? [1.35, 315, 42] : [1.35, 315, 55]
     };
     // Atmosfer realistis MapLibre v5 sky dibuat halus di zoom orbital agar pancaran dual-color WebGL (laut biru, daratan emas) menonjol alami
     style.sky = isDark
@@ -5903,13 +5765,13 @@
           "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.14, 4.5, 0.12, 7, 0]
         }
       : {
-          "sky-color": ["interpolate", ["linear"], ["zoom"], 0, "rgba(220, 232, 247, 0.0)", 5.5, "rgba(220, 232, 247, 0.0)", 7, "#DCE8F7"],
+          "sky-color": ["interpolate", ["linear"], ["zoom"], 0, "rgba(202, 228, 250, 0.0)", 5.5, "rgba(202, 228, 250, 0.0)", 7, "#BFE0FA"],
           "horizon-color": "#FFFFFF",
-          "fog-color": "#DCE8F7",
-          "sky-horizon-blend": 0.7,
-          "horizon-fog-blend": 0.7,
-          "fog-ground-blend": 0.45,
-          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.18, 4.5, 0.14, 7, 0]
+          "fog-color": "#EAF4FD",
+          "sky-horizon-blend": 0.72,
+          "horizon-fog-blend": 0.75,
+          "fog-ground-blend": 0.5,
+          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.18, 4.5, 0.14, 7, 0.65]
         };
 
     const addNoMaritimeFilter = (layer) => {
@@ -6621,7 +6483,7 @@
         if (isDark) {
           gl.uniform3f(this._uColor, 0.192, 0.212, 0.267); // #313644 Dark Sky
         } else {
-          gl.uniform3f(this._uColor, 0.804, 0.898, 0.976); // #CDE5F9 Light Sky
+          gl.uniform3f(this._uColor, 0.875, 0.945, 0.996); // #DFF1FE Light Sky-White
         }
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -6917,8 +6779,9 @@
       }
     }
 
-    document.body.classList.toggle("theme-dark", next !== "google_terrain");
-    document.body.classList.toggle("theme-light", next === "google_terrain");
+    /* Mission mode has Light Mode only — never apply theme-dark in Mission */
+    document.body.classList.remove("theme-dark");
+    document.body.classList.add("theme-light");
 
     map.setStyle(buildMission2DStyle(next), { diff: false });
     map.once("style.load", () => {
@@ -6980,7 +6843,7 @@
         if (currentMode === "dark") {
           map.setLight({ anchor: "viewport", color: "#F8FAFC", intensity: 0.55, position: [1.35, 315, 42] });
         } else {
-          map.setLight({ anchor: "viewport", color: "#FFFFFF", intensity: 0.42, position: [1.35, 315, 42] });
+          map.setLight({ anchor: "viewport", color: "#FFFFFF", intensity: 0.22, position: [1.35, 315, 55] });
         }
       }
       syncGeoColorLayer(map);
@@ -7072,6 +6935,10 @@
         setOpenPanel(null);
       }
       document.body.classList.toggle("mission-active", next === "mission");
+      if (next === "mission") {
+        document.body.classList.remove("theme-dark");
+        document.body.classList.add("theme-light");
+      }
 
       if (prev !== next) {
         const mapWrap = document.getElementById("pymaplibregl");
@@ -7087,6 +6954,7 @@
           if (map.dragRotate) map.dragRotate.disable();
           if (map.touchPitch) map.touchPitch.disable();
           if (typeof map.setMaxPitch === "function") map.setMaxPitch(0);
+          if (typeof map.setMaxZoom === "function") map.setMaxZoom(20);
           requestAnimationFrame(() => {
             map.resize();
             window.dispatchEvent(new Event("resize"));
@@ -7111,7 +6979,8 @@
             zoom: map.getZoom()
           };
           if (starCanvas) starCanvas.style.display = "block";
-          if (typeof map.setMaxPitch === "function") map.setMaxPitch(85);
+          if (typeof map.setMaxPitch === "function") map.setMaxPitch(window.__drone3dActiveFlight ? 84.5 : 72);
+          if (typeof map.setMaxZoom === "function") map.setMaxZoom(window.__drone3dActiveFlight ? 21.2 : 19.8);
           if (map.dragRotate) map.dragRotate.enable();
           if (map.touchPitch) map.touchPitch.enable();
           requestAnimationFrame(() => {
@@ -7285,15 +7154,24 @@
       gnss: false,
       signal: false,
       playback: false,
-      ekf: false,
-      gnssGraph: false,
-      feed: false
+      ekfMap: false,
+      ekfVn: false,
+      ekfVe: false,
+      ekfVd: false,
+      ekfHeight: false
     };
     const homeSubState = {
-      ekf: { map: true, vN: true, vE: true, vD: true, height: true },
-      gnss: { map: true, vN: true, vE: true, vD: true, height: true }
+      ekf: { map: false, vN: false, vE: false, vD: false, height: false }
     };
-    const HOME_SIDEBAR_KEYS = ["gnss", "signal", "ekf", "gnssGraph", "feed"];
+    const GRAPH_CARD_KEYS = ["ekfMap", "ekfVn", "ekfVe", "ekfVd", "ekfHeight"];
+    const GRAPH_CARD_BY_KIND = {
+      map: "ekfMap",
+      vN: "ekfVn",
+      vE: "ekfVe",
+      vD: "ekfVd",
+      height: "ekfHeight"
+    };
+    const HOME_SIDEBAR_KEYS = ["gnss", "signal", ...GRAPH_CARD_KEYS];
     let homePanelFloating = false;
     let homeDockWidthPx = 312;
     let homeUserResized = false;
@@ -7331,18 +7209,33 @@
       let activeCount = 0;
       let rightCardCount = 0;
       for (const [k, on] of Object.entries(homePanelState)) {
+        const card = document.getElementById(`home-card-${k}`);
         if (on) {
           activeCount++;
-          if (HOME_SIDEBAR_KEYS.includes(k)) rightCardCount++;
+          if (HOME_SIDEBAR_KEYS.includes(k) && !(card && card.classList.contains("is-detached"))) {
+            rightCardCount++;
+          }
         }
-        const card = document.getElementById(`home-card-${k}`);
         if (card) card.classList.toggle("active", !!on);
         const item = document.querySelector(`[data-home-panel-toggle="${k}"]`);
         if (item) item.setAttribute("aria-checked", on ? "true" : "false");
       }
+      for (const [kind, cKey] of Object.entries(GRAPH_CARD_BY_KIND)) {
+        const on = !!homePanelState[cKey];
+        homeSubState.ekf[kind] = on;
+        const subBtn = document.querySelector(`[data-sub-toggle="ekf:${kind}"]`);
+        if (subBtn) subBtn.setAttribute("aria-checked", on ? "true" : "false");
+      }
       const anyRightOpen = rightCardCount > 0;
-      const anyEkfOpen = !!(homePanelState.ekf || homePanelState.gnssGraph);
-      if (anyEkfOpen && !homePanelFloating && !homeUserResized && homeDockWidthPx < 378) {
+      const anyEkfOpen = GRAPH_CARD_KEYS.some((k) => !!homePanelState[k]);
+      const ekfDockedOpen = GRAPH_CARD_KEYS.some((k) => {
+        if (!homePanelState[k]) return false;
+        const el = document.getElementById(`home-card-${k}`);
+        return !(el && el.classList.contains("is-detached"));
+      });
+      const graphMenuBtn = document.querySelector('[data-home-panel-toggle="ekf"]');
+      if (graphMenuBtn) graphMenuBtn.setAttribute("aria-checked", anyEkfOpen ? "true" : "false");
+      if (ekfDockedOpen && !homePanelFloating && !homeUserResized && homeDockWidthPx < 378) {
         homeDockWidthPx = 378;
         document.documentElement.style.setProperty("--home-side-w", `${homeDockWidthPx}px`);
       }
@@ -7363,7 +7256,7 @@
         }
       }
       if (window.__ekfCharts && typeof window.__ekfCharts.syncState === "function") {
-        window.__ekfCharts.syncState(homePanelState, homeSubState);
+        window.__ekfCharts.syncState({ ekf: anyEkfOpen }, homeSubState);
       }
       scheduleHomeMapResize();
     }
@@ -7384,19 +7277,14 @@
         e.stopPropagation();
         const raw = btn.getAttribute("data-sub-toggle") || "";
         const [grp, kind] = raw.split(":");
-        if (!grp || !kind || !homeSubState[grp]) return;
-        homeSubState[grp][kind] = !homeSubState[grp][kind];
-        btn.setAttribute("aria-checked", homeSubState[grp][kind] ? "true" : "false");
-        const parentKey = grp === "ekf" ? "ekf" : "gnssGraph";
-        if (homeSubState[grp][kind] && !homePanelState[parentKey]) {
-          homePanelState[parentKey] = true;
-        }
+        const cKey = GRAPH_CARD_BY_KIND[kind];
+        if (!grp || !cKey) return;
+        homePanelState[cKey] = !homePanelState[cKey];
         syncHomePanelUi();
       });
     });
     window.__closeEkfGraphs = () => {
-      homePanelState.ekf = false;
-      homePanelState.gnssGraph = false;
+      for (const k of GRAPH_CARD_KEYS) homePanelState[k] = false;
       syncHomePanelUi();
     };
 
@@ -7441,6 +7329,12 @@
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         const key = btn.getAttribute("data-home-panel-toggle");
+        if (key === "ekf") {
+          const anyOn = GRAPH_CARD_KEYS.some((k) => !!homePanelState[k]);
+          for (const k of GRAPH_CARD_KEYS) homePanelState[k] = !anyOn;
+          syncHomePanelUi();
+          return;
+        }
         if (!key || !(key in homePanelState)) return;
         homePanelState[key] = !homePanelState[key];
         syncHomePanelUi();
@@ -7460,7 +7354,12 @@
     if (homeCloseAllBtn) {
       homeCloseAllBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        for (const k of HOME_SIDEBAR_KEYS) homePanelState[k] = false;
+        for (const k of HOME_SIDEBAR_KEYS) {
+          const card = document.getElementById(`home-card-${k}`);
+          if (!(card && card.classList.contains("is-detached"))) {
+            homePanelState[k] = false;
+          }
+        }
         syncHomePanelUi();
       });
     }
@@ -7471,36 +7370,44 @@
       });
     }
 
-    // Left-edge drag-to-resize when docked (double-click resets width)
+    // Left-edge drag-to-resize when docked (rAF 60 FPS + blur-safe, double-click resets width)
     if (homeResizeEdge) {
-      let resizing = false;
+      let resizing = false, edgeRaf = 0, edgeClientX = 0;
+      const applyEdgeResize = () => {
+        edgeRaf = 0;
+        if (!resizing) return;
+        const vw = window.innerWidth || 1280;
+        const nextW = Math.max(260, Math.min(480, Math.round(vw - edgeClientX)));
+        homeDockWidthPx = nextW;
+        document.documentElement.style.setProperty("--home-side-w", `${nextW}px`);
+        scheduleHomeMapResize();
+      };
       homeResizeEdge.addEventListener("pointerdown", (e) => {
         if (e.button !== 0 || homePanelFloating) return;
         e.preventDefault();
         resizing = true;
         homeResizeEdge.classList.add("active");
-        document.body.classList.add("home-resizing");
+        document.body.classList.add("home-resizing", "home-card-interacting");
         if (homeResizeEdge.setPointerCapture) {
           try { homeResizeEdge.setPointerCapture(e.pointerId); } catch (_e) {}
         }
       });
       homeResizeEdge.addEventListener("pointermove", (e) => {
         if (!resizing) return;
-        const vw = window.innerWidth || 1280;
-        const nextW = Math.max(260, Math.min(480, Math.round(vw - e.clientX)));
-        homeDockWidthPx = nextW;
-        document.documentElement.style.setProperty("--home-side-w", `${nextW}px`);
-        scheduleHomeMapResize();
+        edgeClientX = e.clientX;
+        if (!edgeRaf) edgeRaf = requestAnimationFrame(applyEdgeResize);
       });
       const endEdgeResize = () => {
         if (!resizing) return;
         resizing = false;
+        if (edgeRaf) { cancelAnimationFrame(edgeRaf); edgeRaf = 0; }
         homeResizeEdge.classList.remove("active");
-        document.body.classList.remove("home-resizing");
+        document.body.classList.remove("home-resizing", "home-card-interacting");
         scheduleHomeMapResize();
       };
       homeResizeEdge.addEventListener("pointerup", endEdgeResize);
       homeResizeEdge.addEventListener("pointercancel", endEdgeResize);
+      window.addEventListener("blur", endEdgeResize);
       homeResizeEdge.addEventListener("dblclick", () => {
         homeDockWidthPx = 312;
         document.documentElement.style.setProperty("--home-side-w", "312px");
@@ -7508,20 +7415,32 @@
       });
     }
 
-    // Drag header to move panel anywhere on screen (undocks into free-floating Liquid Glass window!)
+    // Drag header to move panel anywhere on screen (rAF 60 FPS + blur-safe)
     if (homeDragBar && homeSidebar) {
-      let dragging = false;
+      let dragging = false, sbRaf = 0, sbX = 0, sbY = 0;
       let startX = 0, startY = 0, origL = 0, origT = 0;
+      const applySbMove = () => {
+        sbRaf = 0;
+        if (!dragging) return;
+        const vw = window.innerWidth || 1280;
+        const vh = window.innerHeight || 760;
+        const rect = homeSidebar.getBoundingClientRect();
+        const nextL = Math.max(10, Math.min(vw - rect.width - 10, origL + (sbX - startX)));
+        const nextT = Math.max(10, Math.min(vh - 60, origT + (sbY - startY)));
+        homeSidebar.style.left = `${Math.round(nextL)}px`;
+        homeSidebar.style.top = `${Math.round(nextT)}px`;
+      };
       homeDragBar.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;
         if (e.target && e.target.closest && e.target.closest("button")) return;
         e.preventDefault();
         const rect = homeSidebar.getBoundingClientRect();
         dragging = true;
-        startX = e.clientX;
-        startY = e.clientY;
+        startX = sbX = e.clientX;
+        startY = sbY = e.clientY;
         origL = rect.left;
         origT = rect.top;
+        document.body.classList.add("home-card-interacting");
         if (!homePanelFloating) {
           homePanelFloating = true;
           homeSidebar.classList.add("floating");
@@ -7537,91 +7456,494 @@
       });
       homeDragBar.addEventListener("pointermove", (e) => {
         if (!dragging) return;
-        const vw = window.innerWidth || 1280;
-        const vh = window.innerHeight || 760;
-        const rect = homeSidebar.getBoundingClientRect();
-        const nextL = Math.max(10, Math.min(vw - rect.width - 10, origL + (e.clientX - startX)));
-        const nextT = Math.max(10, Math.min(vh - 60, origT + (e.clientY - startY)));
-        homeSidebar.style.left = `${Math.round(nextL)}px`;
-        homeSidebar.style.top = `${Math.round(nextT)}px`;
+        sbX = e.clientX; sbY = e.clientY;
+        if (!sbRaf) sbRaf = requestAnimationFrame(applySbMove);
       });
-      const endMove = () => { dragging = false; };
+      const endMove = () => {
+        if (!dragging) return;
+        dragging = false;
+        if (sbRaf) { cancelAnimationFrame(sbRaf); sbRaf = 0; }
+        document.body.classList.remove("home-card-interacting");
+      };
       homeDragBar.addEventListener("pointerup", endMove);
       homeDragBar.addEventListener("pointercancel", endMove);
+      window.addEventListener("blur", endMove);
       homeDragBar.addEventListener("dblclick", () => setHomePanelDocked());
     }
 
-    // Corner resize handle when floating (width & height)
+    // Corner resize handle when floating (rAF 60 FPS + blur-safe)
     if (homeFloatResizer && homeSidebar) {
-      let fResizing = false;
+      let fResizing = false, frRaf = 0, frX = 0, frY = 0;
       let sX = 0, sY = 0, sW = 0, sH = 0;
+      const applyFResize = () => {
+        frRaf = 0;
+        if (!fResizing) return;
+        const vw = window.innerWidth || 1280;
+        const vh = window.innerHeight || 760;
+        const nextW = Math.max(244, Math.min(520, Math.round(sW + (frX - sX))));
+        const nextH = Math.max(210, Math.min(vh - 28, Math.round(sH + (frY - sY))));
+        homeSidebar.style.width = `${Math.min(nextW, vw - 24)}px`;
+        homeSidebar.style.height = `${nextH}px`;
+      };
       homeFloatResizer.addEventListener("pointerdown", (e) => {
         if (e.button !== 0 || !homePanelFloating) return;
         e.preventDefault();
         e.stopPropagation();
         const rect = homeSidebar.getBoundingClientRect();
         fResizing = true;
-        sX = e.clientX; sY = e.clientY;
+        sX = frX = e.clientX; sY = frY = e.clientY;
         sW = rect.width; sH = rect.height;
+        document.body.classList.add("home-card-interacting");
         if (homeFloatResizer.setPointerCapture) {
           try { homeFloatResizer.setPointerCapture(e.pointerId); } catch (_e) {}
         }
       });
       homeFloatResizer.addEventListener("pointermove", (e) => {
         if (!fResizing) return;
-        const vw = window.innerWidth || 1280;
-        const vh = window.innerHeight || 760;
-        const nextW = Math.max(244, Math.min(520, Math.round(sW + (e.clientX - sX))));
-        const nextH = Math.max(210, Math.min(vh - 28, Math.round(sH + (e.clientY - sY))));
-        homeSidebar.style.width = `${Math.min(nextW, vw - 24)}px`;
-        homeSidebar.style.height = `${nextH}px`;
+        frX = e.clientX; frY = e.clientY;
+        if (!frRaf) frRaf = requestAnimationFrame(applyFResize);
       });
-      const endFResize = () => { fResizing = false; };
+      const endFResize = () => {
+        if (!fResizing) return;
+        fResizing = false;
+        if (frRaf) { cancelAnimationFrame(frRaf); frRaf = 0; }
+        document.body.classList.remove("home-card-interacting");
+      };
       homeFloatResizer.addEventListener("pointerup", endFResize);
       homeFloatResizer.addEventListener("pointercancel", endFResize);
+      window.addEventListener("blur", endFResize);
     }
 
-    // Drag-to-reorder cards vertically inside #home-cards-list (just like Mission sidebar!)
+    // Mission-style FLIP + Lift + Placeholder + Fly-to-Settle for Studio Panel cards (reorder, tear-out, & dock-back)
     if (homeCardsList) {
-      let dragCard = null;
+      let topFloatZ = 26;
+      const dockDropZone = document.createElement("div");
+      dockDropZone.id = "home-dock-dropzone";
+      dockDropZone.innerHTML = "<span>Drop to Dock into Panel</span>";
+      document.body.appendChild(dockDropZone);
+
+      const getDockedCards = () =>
+        Array.from(homeCardsList.querySelectorAll(":scope > .home-card[data-home-card]"));
+
+      function flipAnimate(siblings, mutateDom) {
+        const firstRects = new Map();
+        siblings.forEach((el) => firstRects.set(el, el.getBoundingClientRect()));
+        mutateDom();
+        siblings.forEach((el) => {
+          const first = firstRects.get(el);
+          if (!first) return;
+          const last = el.getBoundingClientRect();
+          const dy = first.top - last.top;
+          const dx = first.left - last.left;
+          if (Math.abs(dy) < 0.5 && Math.abs(dx) < 0.5) return;
+          el.style.transition = "none";
+          el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+          el.getBoundingClientRect();
+          el.style.transition = "transform 0.46s var(--ios-spring)";
+          el.style.transform = "translate3d(0, 0, 0)";
+          const clear = () => {
+            el.style.transition = "";
+            el.style.transform = "";
+            el.removeEventListener("transitionend", clear);
+          };
+          el.addEventListener("transitionend", clear);
+        });
+      }
+
+      function isInDockDropZone(clientX, clientY) {
+        if (clientY < 64) return false;
+        const sideRc = homeSidebar && document.body.classList.contains("home-panel-open")
+          ? homeSidebar.getBoundingClientRect()
+          : null;
+        if (sideRc && sideRc.width > 40) {
+          return clientX >= sideRc.left - 16 && clientX <= sideRc.right + 16 && clientY >= sideRc.top - 12;
+        }
+        const zoneW = Math.max(homeDockWidthPx || 312, 260);
+        return clientX >= window.innerWidth - zoneW - 18;
+      }
+
+      function setDockDropVisible(show) {
+        dockDropZone.classList.toggle("visible", !!show);
+      }
+
+      function clampDetachedCard(card, left, top) {
+        const w = card.offsetWidth || 340;
+        const maxL = Math.max(8, window.innerWidth - w - 8);
+        const maxT = Math.max(66, window.innerHeight - 56);
+        card.style.left = `${Math.max(8, Math.min(maxL, left))}px`;
+        card.style.top = `${Math.max(66, Math.min(maxT, top))}px`;
+      }
+
+      function syncCardWideClass(card) {
+        if (!card) return;
+        const w = card.offsetWidth || parseFloat(card.style.width) || 0;
+        card.classList.toggle("is-wide", w >= 460);
+      }
+
       homeCardsList.querySelectorAll(".home-card").forEach((card) => {
-        const head = card.querySelector(".home-card-head");
-        if (!head) return;
-        head.setAttribute("draggable", "true");
-        head.addEventListener("dragstart", (e) => {
-          dragCard = card;
-          card.classList.add("is-dragging");
-          if (e.dataTransfer) {
-            e.dataTransfer.effectAllowed = "move";
-            e.dataTransfer.setData("text/plain", card.getAttribute("data-home-card") || "");
+
+        card.addEventListener("pointerdown", () => {
+          if (card.classList.contains("is-detached")) {
+            topFloatZ += 1;
+            card.style.zIndex = String(topFloatZ);
           }
         });
-        head.addEventListener("dragend", () => {
-          if (dragCard) dragCard.classList.remove("is-dragging");
-          dragCard = null;
-          homeCardsList.querySelectorAll(".home-card").forEach((c) => {
-            c.classList.remove("drag-over-before", "drag-over-after");
+
+        // 8-way edge & corner resize when detached (drag left/right for width, top/bottom for height, or corners for both)
+        function detectCardResizeEdge(clientX, clientY) {
+          if (!card.classList.contains("is-detached")) return "";
+          const rc = card.getBoundingClientRect();
+          const pad = 9;
+          const sbPad = (card.scrollHeight > card.clientHeight + 2) ? 6 : 0;
+          const onL = clientX - rc.left <= pad;
+          const onR = (rc.right - clientX > sbPad) && (rc.right - clientX <= sbPad + pad);
+          const onT = clientY - rc.top <= pad;
+          const onB = rc.bottom - clientY <= pad;
+          if (onT && onL) return "tl";
+          if (onT && onR) return "tr";
+          if (onB && onL) return "bl";
+          if (onB && onR) return "br";
+          if (onL) return "l";
+          if (onR) return "r";
+          if (onT) return "t";
+          if (onB) return "b";
+          return "";
+        }
+
+        function cursorForEdge(edge) {
+          if (edge === "l" || edge === "r") return "ew-resize";
+          if (edge === "t" || edge === "b") return "ns-resize";
+          if (edge === "tl" || edge === "br") return "nwse-resize";
+          if (edge === "tr" || edge === "bl") return "nesw-resize";
+          return "";
+        }
+
+        let rActive = false, rEdge = "", rPid = null, rX = 0, rY = 0, rL = 0, rT = 0, rW = 0, rH = 0;
+        let rRaf = 0, rLastClientX = 0, rLastClientY = 0;
+
+        const applyCardResize = () => {
+          rRaf = 0;
+          if (!rActive) return;
+          const dx = rLastClientX - rX;
+          const dy = rLastClientY - rY;
+          const minW = 260, maxW = Math.round(window.innerWidth * 0.94);
+          const minH = 150, maxH = Math.round(window.innerHeight - 88);
+
+          let nl = rL, nt = rT, nw = rW, nh = rH;
+          if (rEdge.includes("r")) {
+            nw = Math.max(minW, Math.min(maxW, rW + dx));
+          }
+          if (rEdge.includes("l")) {
+            const rawW = rW - dx;
+            nw = Math.max(minW, Math.min(maxW, rawW));
+            nl = Math.max(8, rL + (rW - nw));
+          }
+          if (rEdge.includes("b")) {
+            nh = Math.max(minH, Math.min(maxH, rH + dy));
+          }
+          if (rEdge.includes("t")) {
+            const rawH = rH - dy;
+            nh = Math.max(minH, Math.min(maxH, rawH));
+            const rawT = rT + (rH - nh);
+            if (rawT < 66) {
+              nh = Math.max(minH, rH + (rT - 66));
+              nt = 66;
+            } else {
+              nt = rawT;
+            }
+          }
+
+          if (rEdge.includes("l")) card.style.left = `${Math.round(nl)}px`;
+          if (rEdge.includes("t")) card.style.top = `${Math.round(nt)}px`;
+          if (rEdge.includes("l") || rEdge.includes("r")) card.style.width = `${Math.round(nw)}px`;
+          if (rEdge.includes("t") || rEdge.includes("b")) card.style.height = `${Math.round(nh)}px`;
+          syncCardWideClass(card);
+          if (window.__ekfCharts && typeof window.__ekfCharts.redraw === "function") {
+            window.__ekfCharts.redraw();
+          }
+        };
+
+        const onWinResizeMove = (e) => {
+          if (!rActive || (rPid !== null && e.pointerId !== rPid)) return;
+          rLastClientX = e.clientX;
+          rLastClientY = e.clientY;
+          if (!rRaf) rRaf = requestAnimationFrame(applyCardResize);
+        };
+
+        const onWinResizeEnd = (e) => {
+          if (!rActive || (e && e.pointerId !== undefined && rPid !== null && e.pointerId !== rPid)) return;
+          rActive = false;
+          rEdge = "";
+          rPid = null;
+          if (rRaf) { cancelAnimationFrame(rRaf); rRaf = 0; }
+          document.body.classList.remove("home-card-interacting");
+          window.removeEventListener("pointermove", onWinResizeMove);
+          window.removeEventListener("pointerup", onWinResizeEnd);
+          window.removeEventListener("pointercancel", onWinResizeEnd);
+          window.removeEventListener("blur", onWinResizeEnd);
+        };
+
+        card.addEventListener("pointermove", (e) => {
+          if (rActive || !card.classList.contains("is-detached")) {
+            if (!rActive && card.style.cursor) card.style.cursor = "";
+            return;
+          }
+          const edge = detectCardResizeEdge(e.clientX, e.clientY);
+          card.style.cursor = cursorForEdge(edge);
+        });
+
+        card.addEventListener("pointerleave", () => {
+          if (!rActive) card.style.cursor = "";
+        });
+
+        card.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0 || !card.classList.contains("is-detached")) return;
+          const edge = detectCardResizeEdge(e.clientX, e.clientY);
+          if (!edge) return;
+          e.preventDefault();
+          e.stopPropagation();
+          rActive = true;
+          rEdge = edge;
+          rPid = e.pointerId;
+          rX = rLastClientX = e.clientX;
+          rY = rLastClientY = e.clientY;
+          const rc = card.getBoundingClientRect();
+          rL = rc.left;
+          rT = rc.top;
+          rW = rc.width;
+          rH = rc.height;
+          topFloatZ += 1;
+          card.style.zIndex = String(topFloatZ);
+          document.body.classList.add("home-card-interacting");
+          window.addEventListener("pointermove", onWinResizeMove);
+          window.addEventListener("pointerup", onWinResizeEnd);
+          window.addEventListener("pointercancel", onWinResizeEnd);
+          window.addEventListener("blur", onWinResizeEnd);
+        });
+
+        // Mission-style pointer drag: 60 FPS rAF coalescing + blur-safe + settle-interrupt-safe
+        const head = card.querySelector(".home-card-head");
+        if (!head) return;
+        const cardKey = card.getAttribute("data-home-card");
+        let started = false, dragPid = null, startX = 0, startY = 0, offX = 0, offY = 0;
+        let origRect = null, placeholder = null, wasDetached = false;
+        let dragRaf = 0, lastDragX = 0, lastDragY = 0;
+
+        function ensurePlaceholder(refRect, dropY) {
+          if (!placeholder) {
+            placeholder = document.createElement("div");
+            placeholder.className = "home-card-placeholder";
+            placeholder.style.height = `${Math.min(240, Math.max(84, refRect.height || 140))}px`;
+            const siblings = getDockedCards().filter((c) => c !== card && c.classList.contains("active"));
+            let inserted = false;
+            if (typeof dropY === "number") {
+              for (const sib of siblings) {
+                const r = sib.getBoundingClientRect();
+                if (dropY < r.top + r.height * 0.5) {
+                  flipAnimate(siblings, () => homeCardsList.insertBefore(placeholder, sib));
+                  inserted = true;
+                  break;
+                }
+              }
+            }
+            if (!inserted) {
+              flipAnimate(siblings, () => homeCardsList.appendChild(placeholder));
+            }
+          }
+        }
+
+        function removePlaceholder() {
+          if (!placeholder) return;
+          const ph = placeholder;
+          placeholder = null;
+          const siblings = getDockedCards().filter((c) => c !== card && c.classList.contains("active"));
+          flipAnimate(siblings, () => {
+            if (ph.parentNode) ph.remove();
           });
-        });
-        card.addEventListener("dragover", (e) => {
-          if (!dragCard || dragCard === card) return;
+        }
+
+        function startDrag(clientX, clientY) {
+          if (card.__settleTimer) {
+            clearTimeout(card.__settleTimer);
+            card.__settleTimer = 0;
+            card.classList.remove("home-settling");
+          }
+          started = true;
+          wasDetached = card.classList.contains("is-detached");
+          origRect = card.getBoundingClientRect();
+          offX = Math.min(startX - origRect.left, Math.max(40, origRect.width * 0.6));
+          offY = startY - origRect.top;
+
+          if (!wasDetached) {
+            placeholder = document.createElement("div");
+            placeholder.className = "home-card-placeholder";
+            placeholder.style.height = `${origRect.height}px`;
+            homeCardsList.insertBefore(placeholder, card);
+            card.style.width = `${origRect.width}px`;
+            card.style.boxSizing = "border-box";
+            card.style.left = `${origRect.left}px`;
+            card.style.top = `${origRect.top}px`;
+            document.body.appendChild(card);
+          } else {
+            card.style.boxSizing = "border-box";
+          }
+          card.classList.add("home-floating");
+          topFloatZ += 1;
+          card.style.zIndex = String(Math.max(10050, topFloatZ));
+          moveDrag(clientX, clientY);
+        }
+
+        function moveDrag(clientX, clientY) {
+          const curLeft = clientX - offX;
+          const curTop = clientY - offY;
+          card.style.left = `${curLeft}px`;
+          card.style.top = `${Math.max(66, Math.min(window.innerHeight - 56, curTop))}px`;
+
+          const inZone = isInDockDropZone(clientX, clientY);
+          const siblings = getDockedCards().filter((c) => c !== card && c.classList.contains("active"));
+
+          if (inZone) {
+            if (siblings.length > 0) {
+              setDockDropVisible(false);
+              ensurePlaceholder(origRect, clientY);
+              const dragMidY = curTop + (card.offsetHeight || origRect.height) * 0.5;
+              for (const sib of siblings) {
+                const r = sib.getBoundingClientRect();
+                const sibMidY = r.top + r.height * 0.5;
+                const phIdx = Array.from(homeCardsList.children).indexOf(placeholder);
+                const sibIdx = Array.from(homeCardsList.children).indexOf(sib);
+                if (dragMidY < sibMidY && phIdx > sibIdx) {
+                  flipAnimate(siblings, () => homeCardsList.insertBefore(placeholder, sib));
+                  break;
+                } else if (dragMidY > sibMidY && phIdx < sibIdx) {
+                  flipAnimate(siblings, () => homeCardsList.insertBefore(placeholder, sib.nextSibling));
+                  break;
+                }
+              }
+            } else {
+              removePlaceholder();
+              setDockDropVisible(true);
+            }
+          } else {
+            setDockDropVisible(false);
+            removePlaceholder();
+            if (!card.classList.contains("is-detached")) {
+              card.classList.add("is-detached");
+              if (GRAPH_CARD_KEYS.includes(cardKey)) {
+                const wideW = Math.min(480, Math.max(380, window.innerWidth - 160));
+                const tallH = cardKey === "ekfMap" ? 320 : 276;
+                card.style.width = `${wideW}px`;
+                card.style.height = `${Math.min(tallH, window.innerHeight - 120)}px`;
+                syncCardWideClass(card);
+                if (window.__ekfCharts && typeof window.__ekfCharts.redraw === "function") {
+                  requestAnimationFrame(() => window.__ekfCharts.redraw());
+                }
+              }
+              syncHomePanelUi();
+            }
+          }
+        }
+
+        const applyDragFrame = () => {
+          dragRaf = 0;
+          if (dragPid === null) return;
+          if (!started) {
+            if (Math.hypot(lastDragX - startX, lastDragY - startY) < 4) return;
+            startDrag(lastDragX, lastDragY);
+          } else {
+            moveDrag(lastDragX, lastDragY);
+          }
+        };
+
+        const onWinMove = (e) => {
+          if (dragPid === null || e.pointerId !== dragPid) return;
+          lastDragX = e.clientX;
+          lastDragY = e.clientY;
+          if (!dragRaf) dragRaf = requestAnimationFrame(applyDragFrame);
+        };
+
+        const onWinEnd = (e) => {
+          if (dragPid === null || (e && e.pointerId !== undefined && e.pointerId !== dragPid)) return;
+          dragPid = null;
+          if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
+          document.body.classList.remove("home-card-interacting");
+          window.removeEventListener("pointermove", onWinMove);
+          window.removeEventListener("pointerup", onWinEnd);
+          window.removeEventListener("pointercancel", onWinEnd);
+          window.removeEventListener("blur", onWinEnd);
+          setDockDropVisible(false);
+          if (!started) return;
+          started = false;
+
+          const endX = (e && typeof e.clientX === "number") ? e.clientX : lastDragX;
+          const endY = (e && typeof e.clientY === "number") ? e.clientY : lastDragY;
+          const inZone = isInDockDropZone(endX, endY);
+          if (inZone) {
+            const targetRect = placeholder
+              ? placeholder.getBoundingClientRect()
+              : (dockDropZone ? dockDropZone.getBoundingClientRect() : origRect);
+            card.classList.add("home-settling");
+            card.style.left = `${targetRect.left}px`;
+            card.style.top = `${targetRect.top}px`;
+            card.style.width = `${Math.min(targetRect.width || 312, homeDockWidthPx || 312)}px`;
+            card.__settleTimer = setTimeout(() => {
+              card.__settleTimer = 0;
+              card.classList.remove("home-floating", "home-settling", "is-detached", "is-wide");
+              card.style.width = "";
+              card.style.height = "";
+              card.style.left = "";
+              card.style.top = "";
+              card.style.boxSizing = "";
+              card.style.zIndex = "";
+              if (placeholder && placeholder.parentNode === homeCardsList) {
+                homeCardsList.insertBefore(card, placeholder);
+                placeholder.remove();
+              } else {
+                homeCardsList.appendChild(card);
+              }
+              placeholder = null;
+              syncHomePanelUi();
+              if (window.__ekfCharts && typeof window.__ekfCharts.redraw === "function") {
+                requestAnimationFrame(() => window.__ekfCharts.redraw());
+              }
+            }, 470);
+          } else {
+            removePlaceholder();
+            card.classList.add("is-detached", "home-settling");
+            if (GRAPH_CARD_KEYS.includes(cardKey) && !card.style.height) {
+              const wideW = Math.min(480, Math.max(380, window.innerWidth - 160));
+              const tallH = cardKey === "ekfMap" ? 320 : 276;
+              card.style.width = `${wideW}px`;
+              card.style.height = `${Math.min(tallH, window.innerHeight - 120)}px`;
+              syncCardWideClass(card);
+            }
+            clampDetachedCard(card, parseFloat(card.style.left) || (endX - offX), parseFloat(card.style.top) || (endY - offY));
+            syncHomePanelUi();
+            card.__settleTimer = setTimeout(() => {
+              card.__settleTimer = 0;
+              card.classList.remove("home-floating", "home-settling");
+              card.style.zIndex = String(topFloatZ);
+              if (window.__ekfCharts && typeof window.__ekfCharts.redraw === "function") {
+                requestAnimationFrame(() => window.__ekfCharts.redraw());
+              }
+            }, 470);
+          }
+        };
+
+        head.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0) return;
+          if (e.target && e.target.closest("button, input, select")) return;
+          if (card.classList.contains("is-detached") && detectCardResizeEdge(e.clientX, e.clientY)) return;
           e.preventDefault();
-          const rc = card.getBoundingClientRect();
-          const before = (e.clientY - rc.top) < rc.height * 0.5;
-          card.classList.toggle("drag-over-before", before);
-          card.classList.toggle("drag-over-after", !before);
-        });
-        card.addEventListener("dragleave", () => {
-          card.classList.remove("drag-over-before", "drag-over-after");
-        });
-        card.addEventListener("drop", (e) => {
-          if (!dragCard || dragCard === card) return;
-          e.preventDefault();
-          const rc = card.getBoundingClientRect();
-          const before = (e.clientY - rc.top) < rc.height * 0.5;
-          card.classList.remove("drag-over-before", "drag-over-after");
-          if (before) homeCardsList.insertBefore(dragCard, card);
-          else homeCardsList.insertBefore(dragCard, card.nextSibling);
+          started = false;
+          dragPid = e.pointerId;
+          startX = lastDragX = e.clientX;
+          startY = lastDragY = e.clientY;
+          document.body.classList.add("home-card-interacting");
+          window.addEventListener("pointermove", onWinMove);
+          window.addEventListener("pointerup", onWinEnd);
+          window.addEventListener("pointercancel", onWinEnd);
+          window.addEventListener("blur", onWinEnd);
         });
       });
     }
@@ -7728,9 +8050,6 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("N", cx, cy - R + 10);
-      ctx.fillText("S", cx, cy + R - 10);
-      ctx.fillText("E", cx + R - 10, cy);
-      ctx.fillText("W", cx - R + 10, cy);
 
       if (!Array.isArray(channels)) return;
 
@@ -7773,7 +8092,7 @@
         const d = lastSkyplotDots[i];
         const ch = d.ch;
         const isSel = selectedHudNorad === ch.noradId;
-        let fillCol = isLightSky ? "#FF6B2B" : (HUD_CONST_COLORS[ch.const] || "#FF6B2B");
+        let fillCol = "#FF6B2B";
         if (ch.vis === "OBSTRUCTED_NLOS") fillCol = "#94a3b8";
         else if (ch.vis === "JAMMED_LOST_LOCK") fillCol = "#f87171";
         else if (ch.vis === "LOCKED_DEGRADED") fillCol = "#fb923c";
@@ -7897,17 +8216,16 @@
 
       if (lastHoverNoradRendered !== d.noradId) {
         lastHoverNoradRendered = d.noradId;
-        const col = HUD_CONST_COLORS[ch.const] || "#22d3ee";
         const peers = Array.isArray(d.peers) ? d.peers : [];
         const peerStr = peers.length ? peers.map((p) => p.name).join(", ") : "";
         const statusHtml =
           ch.vis === "OBSTRUCTED_NLOS"
-            ? `<span style="color:#94a3b8;font-weight:700">NLOS BLOCKED</span>`
+            ? `<span class="shc-st-nlos">NLOS BLOCKED</span>`
             : ch.vis === "JAMMED_LOST_LOCK"
-            ? `<span style="color:#f87171;font-weight:700">JAMMED (LOST)</span>`
+            ? `<span class="shc-st-bad">JAMMED (LOST)</span>`
             : ch.vis === "LOCKED_DEGRADED"
-            ? `<span style="color:#fbbf24;font-weight:700">DEGRADED</span>`
-            : `<span style="color:#34d399;font-weight:700">LOCKED (ACTIVE FIX)</span>`;
+            ? `<span class="shc-st-warn">DEGRADED</span>`
+            : `<span class="shc-st-ok">LOCKED (ACTIVE FIX)</span>`;
 
         const rows = [];
         rows.push(`<span class="shc-k">Constellation</span><span>${ch.const || "GNSS"} (NORAD ${ch.noradId})</span>`);
@@ -7928,7 +8246,7 @@
         rows.push(`<span class="shc-k">Status</span><span>${statusHtml}</span>`);
 
         card.innerHTML =
-          `<div class="shc-head"><span class="shc-dot" style="background:${col}"></span><span class="shc-name">${ch.name}</span></div>` +
+          `<div class="shc-head"><span class="shc-name">${ch.name}</span></div>` +
           `<div class="shc-grid">${rows.join("")}</div>` +
           (peerStr ? `<div class="shc-peers"><strong>${ch.const} Peers (${peers.length}):</strong> ${peerStr}</div>` : "");
       }
@@ -8140,11 +8458,13 @@
 
       // Panel quick actions
       const panelDefs = [
-        { key: "gnss", title: "GNSS Receiver", sub: "HDOP, Skyplot & Channel slots" },
+        { key: "gnss", title: "GNSS Receiver", sub: "HDOP, Skyplot & telemetry" },
         { key: "signal", title: "Signal & Tracking", sub: "Sine wave, coverage & mask" },
-        { key: "ekf", title: "EKF Graphs", sub: "Live orange ESKF telemetry" },
-        { key: "gnssGraph", title: "GNSS Graphs", sub: "Live white raw GNSS telemetry" },
-        { key: "feed", title: "System Alerts", sub: "Live alert feed card" }
+        { key: "ekfMap", title: "Trajectory Map", sub: "East-North EKF & GNSS plot" },
+        { key: "ekfVn", title: "Velocity North", sub: "EKF & GNSS North velocity" },
+        { key: "ekfVe", title: "Velocity East", sub: "EKF & GNSS East velocity" },
+        { key: "ekfVd", title: "Velocity Down", sub: "EKF & GNSS Down velocity" },
+        { key: "ekfHeight", title: "Height (Altitude)", sub: "EKF & GNSS altitude plot" }
       ];
       for (const p of panelDefs) {
         if (!ql || p.title.toLowerCase().includes(ql) || p.sub.toLowerCase().includes(ql)) {
@@ -8366,46 +8686,9 @@
       window.__missionPlanner.init(map);
     }
     if (window.__drone3d) {
-      if (typeof map.setMaxPitch === "function") map.setMaxPitch(85);
+      if (typeof map.setMaxPitch === "function") map.setMaxPitch(72);
+      if (typeof map.setMaxZoom === "function") map.setMaxZoom(19.8);
       window.__drone3d.init(map);
-    }
-
-    // Wire optional Google Places API Key input inside Map popover
-    const gKeyInput = document.getElementById("inp-google-key");
-    const gKeyBtn = document.getElementById("btn-save-gkey");
-    const gKeyStatus = document.getElementById("pop-gkey-status");
-    async function refreshGoogleKeyStatus() {
-      try {
-        const r = await fetch("/api/settings/google-key");
-        const d = await r.json();
-        if (gKeyStatus) {
-          gKeyStatus.textContent = d && d.hasKey
-            ? "Connected · Live Google Places POI & category logos active"
-            : "Local OSM POI active · Paste Google Maps API key for full Google Places data";
-        }
-      } catch (_e) {}
-    }
-    refreshGoogleKeyStatus();
-    if (gKeyBtn && gKeyInput) {
-      gKeyBtn.addEventListener("click", async () => {
-        try {
-          const r = await fetch("/api/settings/google-key", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ apiKey: gKeyInput.value.trim() })
-          });
-          const d = await r.json();
-          gKeyInput.value = "";
-          if (gKeyStatus) {
-            gKeyStatus.textContent = d && d.hasKey
-              ? "Saved · Google Places POI active on next flight refresh!"
-              : "Cleared · Switched back to Local OSM POI tiles";
-          }
-          if (window.__drone3d && typeof window.__drone3d.refreshPois === "function") {
-            window.__drone3d.refreshPois();
-          }
-        } catch (_e) {}
-      });
     }
 
     switchMode("dark");
@@ -9174,7 +9457,7 @@ mustache/mustache.mjs:
 
 // ...
 (() => {
-    var data = {"mapOptions": {"attributionControl": false, "bearing": -12.0, "center": [112.7521, -7.2575], "maxPitch": 85, "pitch": 32.0, "style": {"version": 8, "projection": {"type": "globe"}, "sources": {}, "layers": []}, "zoom": 2.6}, "calls": []};
+    var data = {"mapOptions": {"attributionControl": false, "bearing": -12.0, "center": [112.7521, -7.2575], "maxPitch": 72, "maxZoom": 20, "pitch": 32.0, "style": {"version": 8, "projection": {"type": "globe"}, "sources": {}, "layers": []}, "zoom": 2.6}, "calls": []};
     pymaplibregl(data);
 })();
 </script>

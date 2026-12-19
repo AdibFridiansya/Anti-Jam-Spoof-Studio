@@ -23,10 +23,16 @@
   const UNIT_MAP = { vN: "m/s", vE: "m/s", vD: "m/s", height: "m", map: "m" };
   const TITLE_MAP = {
     map: "Trajectory Map",
-    vN: "Velocity vN",
-    vE: "Velocity vE",
-    vD: "Velocity vD",
-    height: "Height (Alt)"
+    vN: "Velocity North",
+    vE: "Velocity East",
+    vD: "Velocity Down",
+    height: "Height (Altitude)"
+  };
+  const Y_AXIS_LABEL = {
+    vN: "Velocity North (m/s)",
+    vE: "Velocity East (m/s)",
+    vD: "Velocity Down (m/s)",
+    height: "Altitude (m)"
   };
 
   function makeEmptyBuffer() {
@@ -44,20 +50,6 @@
         engine: "C++ ExtendedKF (Live GNSS)"
       }
     };
-  }
-
-  // Deterministic pseudo-random stippled bokeh particles (stable across redraws, zero flicker!)
-  const BOKEH_SEEDS = [];
-  for (let i = 0; i < 190; i++) {
-    const a = Math.sin(i * 127.1 + 311.7) * 43758.5453;
-    const b = Math.sin(i * 269.5 + 183.3) * 43758.5453;
-    const c = Math.sin(i * 419.2 + 371.9) * 43758.5453;
-    BOKEH_SEEDS.push({
-      u: a - Math.floor(a),
-      v: b - Math.floor(b),
-      r: 0.7 + (c - Math.floor(c)) * 1.45,
-      op: 0.16 + ((a + b) - Math.floor(a + b)) * 0.56
-    });
   }
 
   const state = {
@@ -151,7 +143,7 @@
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(80, Math.round(rect.width));
     const h = Math.max(70, Math.round(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const bw = Math.round(w * dpr);
     const bh = Math.round(h * dpr);
     if (canvas.width !== bw || canvas.height !== bh) {
@@ -327,15 +319,22 @@
     if (showG) scanV(gV);
     const [yMin, yMax] = niceRange(minV, maxV);
 
-    const padL = 38, padR = 12, padT = 16, padB = 26;
+    const padL = 42, padR = 14, padT = 22, padB = 34;
     const plotW = Math.max(10, w - padL - padR);
     const plotH = Math.max(10, h - padT - padB);
     const toX = (t) => padL + ((t - tMin) / (tMax - tMin)) * plotW;
     const toY = (v) => padT + ((yMax - v) / (yMax - yMin)) * plotH;
 
+    // Clear Y-axis title at top-left
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.72)" : "rgba(44, 36, 30, 0.80)";
+    ctx.font = '700 9px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(`↑ ${Y_AXIS_LABEL[field] || field}`, padL - 2, 5);
+
     // Subtle Y-axis labels on left
-    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.54)" : "rgba(68, 54, 42, 0.72)";
-    ctx.font = '600 9.2px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.56)" : "rgba(68, 54, 42, 0.74)";
+    ctx.font = '600 9px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     for (let i = 0; i <= 3; i++) {
@@ -377,35 +376,18 @@
       ctx.closePath();
       ctx.fillStyle = areaGrad;
       ctx.fill();
-
-      // Stippled bokeh particles clipped beneath the EKF curve!
-      ctx.save();
-      ctx.clip();
-      for (let i = 0; i < BOKEH_SEEDS.length; i++) {
-        const s = BOKEH_SEEDS[i];
-        const px = padL + s.u * plotW;
-        const tAt = tMin + s.u * (tMax - tMin);
-        const vAt = interpSeriesAt(eT, eV, tAt);
-        if (vAt === null) continue;
-        const topY = toY(vAt);
-        const py = topY + Math.pow(s.v, 1.35) * Math.max(0, padT + plotH - topY);
-        const nearCurve = 1 - Math.min(1, (py - topY) / Math.max(18, plotH * 0.65));
-        ctx.fillStyle = `rgba(255, ${Math.round(145 + nearCurve * 95)}, ${Math.round(80 + nearCurve * 120)}, ${(s.op * (0.28 + 0.72 * nearCurve)).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(px, py, s.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
     }
 
-    // 2) Crisp WHITE GNSS line (with gentle shadow for light-mode contrast!)
+    // 2) GNSS line (crisp white in Dark Mode, slate matching x/y axis in Light Mode)
+    const gnssColor = dark ? C_GNSS : C_LABEL;
+    const gnssShadow = dark ? C_GNSS_SHADOW : "rgba(15, 23, 42, 0.14)";
     if (showG && gT.length >= 2) {
       ctx.save();
-      ctx.strokeStyle = C_GNSS;
+      ctx.strokeStyle = gnssColor;
       ctx.lineWidth = primaryGroup === "gnss" ? 2.0 : 1.45;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
-      ctx.shadowColor = C_GNSS_SHADOW;
+      ctx.shadowColor = gnssShadow;
       ctx.shadowBlur = 4;
       ctx.shadowOffsetY = 1;
       ctx.beginPath();
@@ -418,7 +400,7 @@
       ctx.stroke();
       ctx.restore();
     } else if (showG && gT.length === 1) {
-      ctx.fillStyle = C_GNSS;
+      ctx.fillStyle = gnssColor;
       ctx.beginPath();
       ctx.arc(toX(gT[0]), toY(gV[0]), 2.6, 0, Math.PI * 2);
       ctx.fill();
@@ -455,10 +437,10 @@
 
     ctx.restore();
 
-    // Active focus point (hover cursor OR latest sample)
+    // Active focus point (hover cursor on THIS canvas OR latest sample)
     const primaryT = primaryGroup === "ekf" ? eT : gT;
     const primaryV = primaryGroup === "ekf" ? eV : gV;
-    let focusT = state.hoverTime;
+    let focusT = (state.hoverCanvas === canvas) ? state.hoverTime : null;
     if (focusT === null || focusT < tMin || focusT > tMax) {
       focusT = primaryT.length > 0 ? primaryT[primaryT.length - 1] : tMax;
     }
@@ -492,9 +474,16 @@
       const tv = tMin + ((tMax - tMin) * i) / 4;
       const distActive = Math.abs(tx - fx);
       if (distActive < 22) continue;
-      ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.54)" : "rgba(68, 54, 42, 0.72)";
-      ctx.fillText(fmtClock(tv), tx, rulerY + 8);
+      ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.56)" : "rgba(68, 54, 42, 0.74)";
+      ctx.fillText(fmtClock(tv), tx, rulerY + 6);
     }
+
+    // Clear X-axis title at bottom-right
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.68)" : "rgba(44, 36, 30, 0.78)";
+    ctx.font = '700 8.8px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText("Time (mm:ss) →", padL + plotW, h - 4);
 
     // Active hairline + white-core glowing halo dot
     if (fValPrimary !== null) {
@@ -584,7 +573,7 @@
     if (showE) expand(enEkf);
     if (showG) expand(enGnss);
 
-    const padL = 36, padR = 12, padT = 18, padB = 22;
+    const padL = 48, padR = 14, padT = 24, padB = 34;
     const plotW = Math.max(10, w - padL - padR);
     const plotH = Math.max(10, h - padT - padB);
     const spanE = Math.max(4, maxE - minE);
@@ -595,7 +584,7 @@
     const toX = (ev) => padL + plotW * 0.5 + (ev - midE) * scale;
     const toY = (nv) => padT + plotH * 0.5 - (nv - midN) * scale;
 
-    // Subtle cross grid
+    // Subtle cross grid + clear L-shaped X/Y axes
     ctx.strokeStyle = dark ? "rgba(255, 255, 255, 0.10)" : "rgba(255, 255, 255, 0.24)";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -605,27 +594,70 @@
     ctx.lineTo(padL + plotW, padT + plotH * 0.5);
     ctx.stroke();
 
-    // Origin + N indicator
-    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.60)" : "rgba(68, 54, 42, 0.78)";
-    ctx.font = '600 9px "Plus Jakarta Sans", sans-serif';
+    ctx.strokeStyle = dark ? "rgba(255, 255, 255, 0.22)" : "rgba(100, 116, 139, 0.34)";
+    ctx.beginPath();
+    ctx.moveTo(padL, padT);
+    ctx.lineTo(padL, padT + plotH);
+    ctx.lineTo(padL + plotW, padT + plotH);
+    ctx.stroke();
+
+    // Y-axis title (North) & Origin ref
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.78)" : "rgba(44, 36, 30, 0.84)";
+    ctx.font = '700 9px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(`${refLat.toFixed(5)}°, ${refLon.toFixed(5)}°`, padL - 26, 5);
+    ctx.fillText("↑ North (m)", 10, 6);
+
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.54)" : "rgba(68, 54, 42, 0.72)";
+    ctx.font = '600 8.6px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = "right";
-    ctx.font = '700 9.5px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText("N ↑", w - 10, 5);
+    ctx.fillText(`Origin ${refLat.toFixed(4)}°, ${refLon.toFixed(4)}°`, padL + plotW, 6);
+
+    // Y-axis (North) numeric ticks in meters
+    const halfSpanN = (plotH * 0.5) / scale;
+    const halfSpanE = (plotW * 0.5) / scale;
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.56)" : "rgba(68, 54, 42, 0.74)";
+    ctx.font = '600 8.8px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (const frac of [-0.75, 0, 0.75]) {
+      const nv = midN + halfSpanN * frac;
+      const py = toY(nv);
+      const label = Math.abs(nv) < 0.05 ? "0" : nv.toFixed(Math.abs(halfSpanN) < 15 ? 1 : 0);
+      ctx.fillText(label, padL - 5, py);
+    }
+
+    // X-axis (East) numeric ticks in meters
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    for (const frac of [-0.7, 0, 0.7]) {
+      const ev = midE + halfSpanE * frac;
+      const px = toX(ev);
+      const label = Math.abs(ev) < 0.05 ? "0" : ev.toFixed(Math.abs(halfSpanE) < 15 ? 1 : 0);
+      ctx.fillText(label, px, padT + plotH + 4);
+    }
+
+    // X-axis title (East) at bottom-right
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.78)" : "rgba(44, 36, 30, 0.84)";
+    ctx.font = '700 9px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText("East (m) →", padL + plotW, h - 4);
 
     ctx.save();
     ctx.beginPath();
     ctx.rect(padL - 4, padT, plotW + 8, plotH);
     ctx.clip();
 
-    // Crisp WHITE GNSS trajectory & points
+    // GNSS trajectory & points (white in Dark Mode, slate matching x/y axis in Light Mode)
+    const gnssMapColor = dark ? C_GNSS : C_LABEL;
+    const gnssMapPtColor = dark ? "rgba(255, 255, 255, 0.88)" : "rgba(100, 116, 139, 0.88)";
+    const gnssMapShadow = dark ? C_GNSS_SHADOW : "rgba(15, 23, 42, 0.14)";
     if (showG && enGnss.e.length > 0) {
       ctx.save();
-      ctx.strokeStyle = C_GNSS;
+      ctx.strokeStyle = gnssMapColor;
       ctx.lineWidth = primaryGroup === "gnss" ? 1.8 : 1.3;
-      ctx.shadowColor = C_GNSS_SHADOW;
+      ctx.shadowColor = gnssMapShadow;
       ctx.shadowBlur = 4;
       ctx.beginPath();
       for (let i = 0; i < enGnss.e.length; i++) {
@@ -636,7 +668,7 @@
       }
       ctx.stroke();
       ctx.shadowColor = "transparent";
-      ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+      ctx.fillStyle = gnssMapPtColor;
       const step = enGnss.e.length > 100 ? Math.ceil(enGnss.e.length / 100) : 1;
       for (let i = 0; i < enGnss.e.length; i += step) {
         ctx.beginPath();
@@ -671,7 +703,7 @@
     const mainEn = primaryGroup === "ekf" ? enEkf : enGnss;
     const tArr = (primaryGroup === "ekf" ? ekf.t : gnss.t) || [];
     if (mainEn.e.length > 0) {
-      const targetT = state.hoverTime !== null ? state.hoverTime : tArr[tArr.length - 1];
+      const targetT = (state.hoverTime !== null && state.hoverCanvas === canvas) ? state.hoverTime : tArr[tArr.length - 1];
       const pe = interpSeriesAt(tArr, mainEn.e, targetT);
       const pn = interpSeriesAt(tArr, mainEn.n, targetT);
       if (pe !== null && pn !== null) {
@@ -689,40 +721,11 @@
     }
     ctx.restore();
 
-    // Scale label bottom-left
-    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.54)" : "rgba(68, 54, 42, 0.72)";
-    ctx.font = '600 8.8px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = "left";
-    ctx.textBaseline = "bottom";
-    ctx.fillText(`ΔE ${spanE.toFixed(0)}m × ΔN ${spanN.toFixed(0)}m`, padL - 26, h - 5);
-
     return { type: "map", canvas, mainEn, tArr, toX, toY };
   }
 
   function updateCardSummaries() {
-    const data = getActiveData();
-    const s = (data && data.stats) || {};
-    const statusText = state.source === "dataset"
-      ? `PX4 CSV · ${s.gnssUpdates || 0} fixes`
-      : `${s.lastFix || "WAIT"} · ${s.gnssUpdates || 0} upd`;
-
-    ["ekf-card-status", "gnss-card-status"].forEach((id) => {
-      const node = el(id);
-      if (node) node.textContent = statusText;
-    });
-
-    const ekfMeta = el("ekf-card-meta");
-    if (ekfMeta) {
-      ekfMeta.textContent = state.source === "dataset"
-        ? `RMSE ${fmt(s.rmseHoriz_m, 2)} m · Alt ${fmt(s.rmseAlt_m, 2)} m · ${fmt(s.duration_s, 0)} s`
-        : `Live C++ ESKF · EPH ±${fmt(s.meanEph_m, 1)} m · No-Fix ${s.noFixSteps || 0}`;
-    }
-    const gnssMeta = el("gnss-card-meta");
-    if (gnssMeta) {
-      gnssMeta.textContent = state.source === "dataset"
-        ? `Raw CSV · EPH ±${fmt(s.meanEph_m, 2)} m · EPV ±${fmt(s.meanEpv_m, 2)} m`
-        : `Event-driven GNSSConstellation · ${s.gnssUpdates || 0} fixes`;
-    }
+    // Status badges & Live C++ subtitle removed per UI design
   }
 
   function renderAll() {

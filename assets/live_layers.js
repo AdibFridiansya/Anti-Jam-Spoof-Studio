@@ -1428,26 +1428,23 @@
     }
     const visibleBadge =
       detail.elDeg >= 10
-        ? `<span style="color:#34d399;font-weight:700">VISIBLE (El ≥ 10°)</span>`
+        ? `<span class="shc-st-ok">VISIBLE (El ≥ 10°)</span>`
         : detail.elDeg >= 0
-        ? `<span style="color:#fbbf24;font-weight:700">LOW HORIZON</span>`
-        : `<span style="color:#94a3b8">BELOW HORIZON</span>`;
+        ? `<span class="shc-st-warn">LOW HORIZON</span>`
+        : `<span class="shc-st-nlos">BELOW HORIZON</span>`;
 
     card.style.display = "block";
     card.innerHTML =
-      `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px">` +
-      `  <div style="display:flex;align-items:center;gap:6px">` +
-      `    <span style="width:8px;height:8px;border-radius:50%;background:${detail.color};display:inline-block"></span>` +
-      `    <strong style="color:#f8fafc;font-size:12px">${detail.name}</strong>` +
-      `  </div>` +
-      `  <button id="sat-card-close" type="button" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;line-height:1">×</button>` +
+      `<div class="shc-head">` +
+      `  <span class="shc-name">${detail.name}</span>` +
+      `  <button id="sat-card-close" class="sdc-close" type="button" aria-label="Close">×</button>` +
       `</div>` +
-      `<div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:11px;font-family:Consolas,monospace;color:#cbd5e1">` +
-      `  <span style="color:#64748b">Constellation</span><span>${detail.constellation} (NORAD ${detail.noradId})</span>` +
-      `  <span style="color:#64748b">Sub-Sat WGS84</span><span>${detail.lat.toFixed(4)}°, ${detail.lon.toFixed(4)}°</span>` +
-      `  <span style="color:#64748b">Altitude</span><span>${detail.altKm.toFixed(1)} km · ${detail.velKmS.toFixed(2)} km/s</span>` +
-      `  <span style="color:#64748b">From Map Center</span><span>Az ${detail.azDeg.toFixed(1)}° · El ${detail.elDeg.toFixed(1)}° (${detail.rangeKm.toFixed(0)} km)</span>` +
-      `  <span style="color:#64748b">Status</span><span>${visibleBadge} · ${detail.utcStr}</span>` +
+      `<div class="shc-grid">` +
+      `  <span class="shc-k">Constellation</span><span>${detail.constellation} (NORAD ${detail.noradId})</span>` +
+      `  <span class="shc-k">Sub-Sat WGS84</span><span>${detail.lat.toFixed(4)}°, ${detail.lon.toFixed(4)}°</span>` +
+      `  <span class="shc-k">Altitude</span><span>${detail.altKm.toFixed(1)} km · ${detail.velKmS.toFixed(2)} km/s</span>` +
+      `  <span class="shc-k">From Map Center</span><span>Az ${detail.azDeg.toFixed(1)}° · El ${detail.elDeg.toFixed(1)}° (${detail.rangeKm.toFixed(0)} km)</span>` +
+      `  <span class="shc-k">Status</span><span>${visibleBadge} · ${detail.utcStr}</span>` +
       `</div>`;
 
     const closeBtn = document.getElementById("sat-card-close");
