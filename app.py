@@ -5714,94 +5714,18 @@ def build_map_html() -> str:
 
   const GEOCOLOR_SOURCE_ID = "geocolor-earth";
   const GEOCOLOR_LAYER_ID = "geocolor-earth-layer";
-  const CLOUD_WEST_SRC = "earth-clouds-west-src";
-  const CLOUD_EAST_SRC = "earth-clouds-east-src";
-  const CLOUD_WEST_LYR = "earth-clouds-west-layer";
-  const CLOUD_EAST_LYR = "earth-clouds-east-layer";
+  const NASA_GIBS_SOURCE_ID = "nasa-gibs-viirs-src";
+  const NASA_GIBS_LAYER_ID = "nasa-gibs-viirs-layer";
   const GEOCOLOR_TILE_URL =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}";
 
-  let cachedCloudHemispheres = null;
-  function getProceduralCloudHemispheres() {{
-    if (cachedCloudHemispheres) return cachedCloudHemispheres;
-    const W = 1024, H = 512;
-    const fullCv = document.createElement("canvas");
-    fullCv.width = W;
-    fullCv.height = H;
-    const fctx = fullCv.getContext("2d");
-    const img = fctx.createImageData(W, H);
-    const data = img.data;
-
-    // Periodic 2D value noise in X (seamless 360° wrap around the Earth globe)
-    const hash = (ix, iy) => {{
-      const s = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123;
-      return s - Math.floor(s);
-    }};
-    const vNoise = (x, y, px) => {{
-      const xi = Math.floor(x), yi = Math.floor(y);
-      const xf = x - xi, yf = y - yi;
-      const u = xf * xf * (3 - 2 * xf);
-      const v = yf * yf * (3 - 2 * yf);
-      const x0 = ((xi % px) + px) % px;
-      const x1 = ((xi + 1) % px + px) % px;
-      const a = hash(x0, yi), b = hash(x1, yi);
-      const c = hash(x0, yi + 1), d = hash(x1, yi + 1);
-      return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
-    }};
-    const fbm = (u, v) => {{
-      let sum = 0, norm = 0, amp = 0.55, freq = 6;
-      for (let o = 0; o < 5; o++) {{
-        sum += amp * vNoise(u * freq, v * (freq * 0.5), freq);
-        norm += amp;
-        freq *= 2;
-        amp *= 0.5;
-      }}
-      return sum / norm; // strictly normalized 0..1!
-    }};
-
-    let nonZero = 0;
-    for (let y = 0; y < H; y++) {{
-      const v = y / (H - 1);
-      const polarFade = Math.pow(Math.sin(v * Math.PI), 0.45);
-      // Swirling ITCZ tropical band + mid-latitude cyclones
-      const belt = 0.86 + 0.14 * Math.cos((v - 0.5) * Math.PI * 3.4);
-      for (let x = 0; x < W; x++) {{
-        const u = x / W;
-        const wx = fbm((u + 0.17) % 1, v) - 0.5;
-        const wy = fbm((u + 0.63) % 1, Math.min(1, v + 0.08)) - 0.5;
-        const n = fbm((u + wx * 0.14 + 1) % 1, Math.max(0, Math.min(1, v + wy * 0.11)));
-        const val = n * belt;
-        // Soft wispy edges -> dense white cloud cores (~35-42% realistic global cloud cover!)
-        const t = Math.max(0, Math.min(1, (val - 0.47) / 0.24));
-        const alpha = (t * t * (3 - 2 * t)) * polarFade;
-        const aByte = Math.round(alpha * 235);
-        if (aByte > 20) nonZero++;
-        const idx = (y * W + x) * 4;
-        data[idx] = 250;
-        data[idx + 1] = 252;
-        data[idx + 2] = 255;
-        data[idx + 3] = aByte;
-      }}
-    }}
-    fctx.putImageData(img, 0, 0);
-
-    // Split cleanly into West (-180..0) & East (0..180) hemispheres so MapLibre Globe renders 100% seamlessly!
-    const halfW = W / 2;
-    const westCv = document.createElement("canvas");
-    westCv.width = halfW; westCv.height = H;
-    westCv.getContext("2d").drawImage(fullCv, 0, 0, halfW, H, 0, 0, halfW, H);
-
-    const eastCv = document.createElement("canvas");
-    eastCv.width = halfW; eastCv.height = H;
-    eastCv.getContext("2d").drawImage(fullCv, halfW, 0, halfW, H, 0, 0, halfW, H);
-
-    cachedCloudHemispheres = {{
-      westUrl: westCv.toDataURL("image/png"),
-      eastUrl: eastCv.toDataURL("image/png"),
-      coveragePct: Math.round((nonZero / (W * H)) * 100)
-    }};
-    window.__cloudCoveragePct = cachedCloudHemispheres.coveragePct;
-    return cachedCloudHemispheres;
+  function getNasaGibsTileUrl() {{
+    // Tanggal H-2 UTC agar citra satelit harian NASA VIIRS NOAA-20 TrueColor (Bumi + awan asli) 100% lengkap
+    const d = new Date(Date.now() - 2 * 86400000);
+    const yyyy = d.getUTCFullYear();
+    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(d.getUTCDate()).padStart(2, "0");
+    return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${{yyyy}}-${{mm}}-${{dd}}/GoogleMapsCompatible_Level9/{{z}}/{{y}}/{{x}}.jpg`;
   }}
 
   function syncGeoColorLayer(map) {{
@@ -5809,10 +5733,10 @@ def build_map_html() -> str:
 
     if (!geoColorEnabled) {{
       // Teardown penuh source & layer agar 0 MB VRAM saat dimatikan
-      for (const lid of [CLOUD_EAST_LYR, CLOUD_WEST_LYR, GEOCOLOR_LAYER_ID]) {{
+      for (const lid of [NASA_GIBS_LAYER_ID, GEOCOLOR_LAYER_ID]) {{
         if (map.getLayer(lid)) map.removeLayer(lid);
       }}
-      for (const sid of [CLOUD_EAST_SRC, CLOUD_WEST_SRC, GEOCOLOR_SOURCE_ID]) {{
+      for (const sid of [NASA_GIBS_SOURCE_ID, GEOCOLOR_SOURCE_ID]) {{
         if (map.getSource(sid)) map.removeSource(sid);
       }}
       return;
@@ -5824,11 +5748,23 @@ def build_map_html() -> str:
         tiles: [GEOCOLOR_TILE_URL],
         tileSize: 256,
         minzoom: 0,
-        maxzoom: 5, // Hanya muat tile kasar skala luar angkasa (z 0..5 = < 4 MB VRAM!)
+        maxzoom: 5, // Base seamless Earth imagery (menutup celah swath kutub, < 4 MB VRAM)
         attribution: "Esri / NASA Earth"
       }});
     }}
 
+    if (!map.getSource(NASA_GIBS_SOURCE_ID)) {{
+      map.addSource(NASA_GIBS_SOURCE_ID, {{
+        type: "raster",
+        tiles: [getNasaGibsTileUrl()],
+        tileSize: 256,
+        minzoom: 0,
+        maxzoom: 5, // NASA GIBS VIIRS NOAA-20 TrueColor harian (awan satelit tajam & lautan biru jernih!)
+        attribution: "NASA GIBS VIIRS"
+      }});
+    }}
+
+    // Pastikan GeoColor & Awan NASA berada tepat di BAWAH batas negara, label, garis orbit & ikon satelit GNSS!
     const layers = map.getStyle()?.layers || [];
     let beforeId = undefined;
     for (const l of layers) {{
@@ -5873,60 +5809,38 @@ def build_map_html() -> str:
       );
     }}
 
-    // 2) Dual-Hemisphere Swirling Earth Cloud Layer (100% seamless on MapLibre v5 Globe!)
-    const clouds = getProceduralCloudHemispheres();
-    const cloudOpacityExpr = [
-      "interpolate",
-      ["linear"],
-      ["zoom"],
-      0, currentMode === "dark" ? 0.56 : 0.62,
-      3.8, currentMode === "dark" ? 0.44 : 0.48,
-      5.2, 0.0
-    ];
-
-    if (!map.getSource(CLOUD_WEST_SRC)) {{
-      map.addSource(CLOUD_WEST_SRC, {{
-        type: "image",
-        url: clouds.westUrl,
-        coordinates: [[-180, 82], [0, 82], [0, -82], [-180, -82]]
-      }});
-    }}
-    if (!map.getSource(CLOUD_EAST_SRC)) {{
-      map.addSource(CLOUD_EAST_SRC, {{
-        type: "image",
-        url: clouds.eastUrl,
-        coordinates: [[0, 82], [180, 82], [180, -82], [0, -82]]
-      }});
-    }}
-    if (!map.getLayer(CLOUD_WEST_LYR)) {{
+    // Layer Citra Satelit Harian NASA GIBS VIIRS TrueColor (formasi awan fotorealistis tanpa milky haze!)
+    if (!map.getLayer(NASA_GIBS_LAYER_ID)) {{
       map.addLayer(
         {{
-          id: CLOUD_WEST_LYR,
+          id: NASA_GIBS_LAYER_ID,
           type: "raster",
-          source: CLOUD_WEST_SRC,
+          source: NASA_GIBS_SOURCE_ID,
           minzoom: 0,
-          maxzoom: 5.8,
-          paint: {{ "raster-opacity": cloudOpacityExpr, "raster-fade-duration": 0 }}
+          maxzoom: 6.2,
+          paint: {{
+            "raster-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              0, 0.94,
+              4.0, 0.90,
+              5.0, 0.44,
+              5.8, 0.0
+            ],
+            "raster-contrast": 0.16,
+            "raster-saturation": 0.12,
+            "raster-brightness-max": currentMode === "dark" ? 0.93 : 1.0
+          }}
         }},
         beforeId
       );
     }} else {{
-      map.setPaintProperty(CLOUD_WEST_LYR, "raster-opacity", cloudOpacityExpr);
-    }}
-    if (!map.getLayer(CLOUD_EAST_LYR)) {{
-      map.addLayer(
-        {{
-          id: CLOUD_EAST_LYR,
-          type: "raster",
-          source: CLOUD_EAST_SRC,
-          minzoom: 0,
-          maxzoom: 5.8,
-          paint: {{ "raster-opacity": cloudOpacityExpr, "raster-fade-duration": 0 }}
-        }},
-        beforeId
+      map.setPaintProperty(
+        NASA_GIBS_LAYER_ID,
+        "raster-brightness-max",
+        currentMode === "dark" ? 0.93 : 1.0
       );
-    }} else {{
-      map.setPaintProperty(CLOUD_EAST_LYR, "raster-opacity", cloudOpacityExpr);
     }}
   }}
 
