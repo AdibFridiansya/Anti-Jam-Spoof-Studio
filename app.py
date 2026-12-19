@@ -188,6 +188,9 @@ def build_map_html() -> str:
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
+  body.theme-light {
+    background-color: #EEF2F5 !important;
+  }
   #starfield {
     position: fixed;
     inset: 0;
@@ -5573,16 +5576,9 @@ def build_map_html() -> str:
     if (camKey === lastStarCamKey) return;
     lastStarCamKey = camKey;
 
-    // Light Mode: luminous clean daylight studio backdrop (atmospheric rim glow is rendered in WebGL dual-color layer)
+    // Light Mode: latar studio terang #EEF2F5 (pancaran atmosfer dirender oleh WebGL dual-color layer)
     if (isLightMode) {{
-      const dayGrad = starCtx.createRadialGradient(
-        starW * 0.5, starH * 0.50, Math.min(starW, starH) * 0.14,
-        starW * 0.5, starH * 0.50, Math.max(starW, starH) * 0.80
-      );
-      dayGrad.addColorStop(0, "#FFFFFF");
-      dayGrad.addColorStop(0.55, "#F4F6FA");
-      dayGrad.addColorStop(1, "#E8EDF5");
-      starCtx.fillStyle = dayGrad;
+      starCtx.fillStyle = "#EEF2F5";
       starCtx.fillRect(0, 0, starW, starH);
       const mapWrapDay = document.getElementById("pymaplibregl");
       if (mapWrapDay && mapWrapDay.style.filter !== "none") {{
