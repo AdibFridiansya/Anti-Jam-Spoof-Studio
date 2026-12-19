@@ -23,9 +23,11 @@ import gzip
 import http.server
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
+import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
@@ -56,10 +58,10 @@ INITIAL_ZOOM = 2.6
 INITIAL_PITCH = 32.0
 INITIAL_BEARING = -12.0
 
-# Optimasi VRAM 500 MB + Smooth Vector Zoom
-MAX_DPR = 1.25
-MAX_TILE_CACHE_SIZE = 64  # Vector tiles sangat kecil (~40 KB/tile -> < 15 MB VRAM)
-MAX_TILE_CACHE_ZOOM_LEVELS = 4
+# Optimasi VRAM 500 MB + Smooth & Sharp Vector/Raster Zoom
+MAX_DPR = 1.5
+MAX_TILE_CACHE_SIZE = 160  # Vector tiles sangat kecil (~40 KB/tile -> masih aman di VRAM 500 MB)
+MAX_TILE_CACHE_ZOOM_LEVELS = 6
 
 OPENFREEMAP_DARK_BASE_URL = "https://tiles.openfreemap.org/styles/fiord"
 OPENFREEMAP_LIGHT_BASE_URL = "https://tiles.openfreemap.org/styles/liberty"
@@ -124,7 +126,7 @@ def build_map_html() -> str:
         '{let m="pymaplibregl",x=document.getElementById(m);'
         f'const safeOpts=Object.assign({{container:x?.id,pixelRatio:Math.min(window.devicePixelRatio||1,{MAX_DPR}),'
         f'maxTileCacheSize:{MAX_TILE_CACHE_SIZE},maxTileCacheZoomLevels:{MAX_TILE_CACHE_ZOOM_LEVELS},'
-        'cancelPendingTileRequestsWhileZooming:true,refreshExpiredTiles:false,fadeDuration:180,'
+        'cancelPendingTileRequestsWhileZooming:false,refreshExpiredTiles:false,fadeDuration:80,'
         'canvasContextAttributes:{alpha:true,antialias:false,powerPreference:"default"}},y);'
         'let g=new sl(safeOpts);'
         'window.__simMap=g.getMap();'
@@ -5696,8 +5698,12 @@ def build_map_html() -> str:
 
   const GEOCOLOR_SOURCE_ID = "geocolor-earth";
   const GEOCOLOR_LAYER_ID = "geocolor-earth-layer";
-  const GEOCOLOR_TILE_URL =
+  const GEOCOLOR_REMOTE_URL =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}";
+  const GEOCOLOR_TILE_URL =
+    window.location.origin && window.location.origin.startsWith("http")
+      ? `${{window.location.origin}}/api/tiles/geocolor/{{z}}/{{y}}/{{x}}`
+      : GEOCOLOR_REMOTE_URL;
 
   function syncGeoColorLayer(map) {{
     if (!map) return;
@@ -5715,7 +5721,7 @@ def build_map_html() -> str:
         tiles: [GEOCOLOR_TILE_URL],
         tileSize: 256,
         minzoom: 0,
-        maxzoom: 5, // Hanya muat tile kasar skala luar angkasa (z 0..5 = < 4 MB VRAM!)
+        maxzoom: 6, // Offline-first local cache z 0..6 (tajam & cepat di skala orbital)
         attribution: "Esri / NASA Earth"
       }});
     }}
@@ -5751,7 +5757,8 @@ def build_map_html() -> str:
             "raster-contrast": 0.15,
             "raster-saturation": 0.10,
             "raster-brightness-min": 0.05,
-            "raster-brightness-max": currentMode === "dark" ? 0.92 : 1.0
+            "raster-brightness-max": currentMode === "dark" ? 0.92 : 1.0,
+            "raster-fade-duration": 0
           }}
         }},
         beforeId
@@ -6035,8 +6042,16 @@ def build_map_html() -> str:
     const style = await fetchBaseStyle(isDark);
     stripRastersAndDem(style);
 
-    // Pastikan sprite OpenFreeMap tersedia di kedua mode untuk logo shield rute jalan
-    style.sprite = OFM_SPRITE_URL;
+    // Offline-first: arahkan sprite, fonts/glyphs, dan vector tiles ke cache lokal HTTP server Studio
+    if (window.location.origin && window.location.origin.startsWith("http")) {{
+      style.sprite = `${{window.location.origin}}/api/sprite/ofm`;
+      style.glyphs = `${{window.location.origin}}/api/fonts/{{fontstack}}/{{range}}.pbf`;
+      if (style.sources && style.sources.openmaptiles) {{
+        style.sources.openmaptiles.url = `${{window.location.origin}}/api/tiles/ofm/planet.json`;
+      }}
+    }} else {{
+      style.sprite = OFM_SPRITE_URL;
+    }}
     style.projection = {{ type: "globe" }};
     style.light = {{
       anchor: "viewport",
@@ -8648,32 +8663,171 @@ class _StudioHandler(http.server.SimpleHTTPRequestHandler):
         body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         self._send_raw_json(body, status=status)
 
+    def _fetch_and_cache(self, local_file: Path, remote_url: str, timeout: int = 12) -> bytes:
+        if local_file.exists() and local_file.stat().st_size > 0:
+            return local_file.read_bytes()
+        req = urllib.request.Request(remote_url, headers={"User-Agent": "AntiJamSpoofStudio/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+        if raw:
+            local_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp_file = local_file.with_name(f"{local_file.name}.{threading.get_ident()}.tmp")
+            tmp_file.write_bytes(raw)
+            os.replace(tmp_file, local_file)
+        return raw
+
+    def _send_cached_bytes(
+        self,
+        body: bytes,
+        content_type: str,
+        max_age: int = 2592000,
+        maybe_gzip: bool = False,
+    ) -> None:
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            if maybe_gzip and len(body) >= 2 and body[:2] == b"\x1f\x8b":
+                self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", f"public, max-age={max_age}")
+            self.end_headers()
+            self.wfile.write(body)
+        except (ConnectionAbortedError, BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _get_ofm_tile_template(self, cache_dir: Path) -> str:
+        ofm_dir = cache_dir / "tiles" / "ofm"
+        tpl_file = ofm_dir / "planet_upstream.txt"
+        raw_file = ofm_dir / "planet_raw.json"
+        if tpl_file.exists() and tpl_file.stat().st_size > 0:
+            return tpl_file.read_text(encoding="utf-8").strip()
+        raw = self._fetch_and_cache(raw_file, "https://tiles.openfreemap.org/planet", timeout=15)
+        data = json.loads(raw.decode("utf-8"))
+        tiles = data.get("tiles") or []
+        if not tiles:
+            raise RuntimeError("OpenFreeMap planet TileJSON tidak memiliki field tiles")
+        tpl = str(tiles[0]).strip()
+        ofm_dir.mkdir(parents=True, exist_ok=True)
+        tmp_file = tpl_file.with_name(f"{tpl_file.name}.{threading.get_ident()}.tmp")
+        tmp_file.write_text(tpl, encoding="utf-8")
+        os.replace(tmp_file, tpl_file)
+        return tpl
+
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         cache_dir = Path(self.directory) / "cache"
 
-        if parsed.path in ("/api/sprite/ofm@2x.json", "/api/sprite/ofm@2x.png"):
+        if parsed.path in (
+            "/api/sprite/ofm.json",
+            "/api/sprite/ofm.png",
+            "/api/sprite/ofm@2x.json",
+            "/api/sprite/ofm@2x.png",
+        ):
             fname = parsed.path.rsplit("/", 1)[-1]
             ctype = "application/json; charset=utf-8" if fname.endswith(".json") else "image/png"
             local_file = cache_dir / fname
             try:
                 body = _SPRITE_MEM_CACHE.get(fname)
                 if body is None:
-                    if not local_file.exists() or local_file.stat().st_size == 0:
-                        cache_dir.mkdir(parents=True, exist_ok=True)
-                        remote_url = f"{OPENFREEMAP_SPRITE_URL}@2x.{'json' if fname.endswith('.json') else 'png'}"
-                        req = urllib.request.Request(remote_url, headers={"User-Agent": "AntiJamSpoofStudio/1.0"})
-                        with urllib.request.urlopen(req, timeout=15) as resp:
-                            raw = resp.read()
-                        local_file.write_bytes(raw)
-                    body = local_file.read_bytes()
+                    remote_url = f"https://tiles.openfreemap.org/sprites/ofm_f384/{fname}"
+                    body = self._fetch_and_cache(local_file, remote_url, timeout=15)
                     _SPRITE_MEM_CACHE[fname] = body
-                self.send_response(200)
-                self.send_header("Content-Type", ctype)
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("Cache-Control", "public, max-age=86400")
-                self.end_headers()
-                self.wfile.write(body)
+                self._send_cached_bytes(body, ctype, max_age=2592000)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=502)
+            return
+
+        m_geo = re.fullmatch(r"/api/tiles/geocolor/(\d+)/(\d+)/(\d+)", parsed.path)
+        if m_geo:
+            z, y, x = m_geo.group(1), m_geo.group(2), m_geo.group(3)
+            local_file = cache_dir / "tiles" / "geocolor" / z / y / f"{x}.jpg"
+            remote_url = (
+                f"https://server.arcgisonline.com/ArcGIS/rest/services/"
+                f"World_Imagery/MapServer/tile/{z}/{y}/{x}"
+            )
+            try:
+                body = self._fetch_and_cache(local_file, remote_url, timeout=12)
+                self._send_cached_bytes(body, "image/jpeg", max_age=2592000)
+            except urllib.error.HTTPError as exc:
+                if exc.code in (204, 404):
+                    self.send_response(204)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                else:
+                    self._send_json({"error": str(exc)}, status=502)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=502)
+            return
+
+        if parsed.path == "/api/tiles/ofm/planet.json":
+            ofm_dir = cache_dir / "tiles" / "ofm"
+            raw_file = ofm_dir / "planet_raw.json"
+            tpl_file = ofm_dir / "planet_upstream.txt"
+            try:
+                raw = self._fetch_and_cache(raw_file, "https://tiles.openfreemap.org/planet", timeout=15)
+                data = json.loads(raw.decode("utf-8"))
+                tiles = data.get("tiles") or []
+                if tiles and not tpl_file.exists():
+                    ofm_dir.mkdir(parents=True, exist_ok=True)
+                    tmp_file = tpl_file.with_name(f"{tpl_file.name}.{threading.get_ident()}.tmp")
+                    tmp_file.write_text(str(tiles[0]).strip(), encoding="utf-8")
+                    os.replace(tmp_file, tpl_file)
+                host = self.headers.get("Host") or "127.0.0.1"
+                data["tiles"] = [f"http://{host}/api/tiles/ofm/{{z}}/{{x}}/{{y}}.pbf"]
+                self._send_raw_json(json.dumps(data, separators=(",", ":")).encode("utf-8"))
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=502)
+            return
+
+        m_ofm = re.fullmatch(r"/api/tiles/ofm/(\d+)/(\d+)/(\d+)\.pbf", parsed.path)
+        if m_ofm:
+            z, x, y = m_ofm.group(1), m_ofm.group(2), m_ofm.group(3)
+            local_file = cache_dir / "tiles" / "ofm" / z / x / f"{y}.pbf"
+            try:
+                if local_file.exists() and local_file.stat().st_size > 0:
+                    body = local_file.read_bytes()
+                    self._send_cached_bytes(body, "application/x-protobuf", max_age=2592000, maybe_gzip=True)
+                    return
+                tpl = self._get_ofm_tile_template(cache_dir)
+                remote_url = tpl.replace("{z}", z).replace("{x}", x).replace("{y}", y)
+                body = self._fetch_and_cache(local_file, remote_url, timeout=15)
+                if not body:
+                    self.send_response(204)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                self._send_cached_bytes(body, "application/x-protobuf", max_age=2592000, maybe_gzip=True)
+            except urllib.error.HTTPError as exc:
+                if exc.code in (204, 404):
+                    self.send_response(204)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                else:
+                    self._send_json({"error": str(exc)}, status=502)
+            except Exception as exc:
+                self._send_json({"error": str(exc)}, status=502)
+            return
+
+        m_font = re.fullmatch(r"/api/fonts/([^/]+)/(\d+-\d+)\.pbf", parsed.path)
+        if m_font:
+            fontstack = urllib.parse.unquote(m_font.group(1))
+            font_range = m_font.group(2)
+            if ".." in fontstack or "/" in fontstack or "\\" in fontstack or not fontstack.strip():
+                self._send_json({"error": "Invalid fontstack"}, status=400)
+                return
+            local_file = cache_dir / "fonts" / fontstack / f"{font_range}.pbf"
+            quoted_stack = urllib.parse.quote(fontstack, safe=",")
+            remote_url = f"https://tiles.openfreemap.org/fonts/{quoted_stack}/{font_range}.pbf"
+            try:
+                body = self._fetch_and_cache(local_file, remote_url, timeout=15)
+                self._send_cached_bytes(body, "application/x-protobuf", max_age=2592000, maybe_gzip=True)
+            except urllib.error.HTTPError as exc:
+                if exc.code in (204, 404):
+                    self.send_response(204)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                else:
+                    self._send_json({"error": str(exc)}, status=502)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, status=502)
             return
