@@ -2852,6 +2852,354 @@
     color: #FF9562;
   }
 
+  /* =========================================================================
+     UNIFIED APPLE iOS LIQUID GLASS SPATIAL UI (DARK & LIGHT MIRROR TWINS)
+     Matches Gemini_Generated_Image_Dark.jpeg & Gemini_Generated_Image_Light.jpeg
+     Strictly scoped to Home 3D (:not(.mission-active)); Mission untouched!
+     ========================================================================= */
+  /* 1) Unified Full-Width Floating Top Capsule Bar (#home-topbar) */
+  #home-topbar {
+    display: none;
+    position: fixed;
+    top: 14px;
+    left: 16px;
+    right: 16px;
+    height: 52px;
+    z-index: 9997;
+    padding: 0 12px 0 14px;
+    border-radius: 9999px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    user-select: none;
+    transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  }
+  body.app-entered:not(.mission-active) #home-topbar {
+    display: flex;
+  }
+  body.theme-dark:not(.mission-active) #home-topbar {
+    background: rgba(16, 18, 22, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(28px) saturate(165%);
+    -webkit-backdrop-filter: blur(28px) saturate(165%);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+  body.theme-light:not(.mission-active) #home-topbar {
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.08), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+  }
+  #home-topbar #home-top-left,
+  #home-topbar #home-top-right {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+  }
+  body.app-entered:not(.mission-active) #center-mode-pill {
+    top: 14px !important;
+    left: 50% !important;
+    height: 52px;
+    padding: 0 10px;
+    gap: 28px;
+    z-index: 9999;
+  }
+  body.app-entered:not(.mission-active) .pill-tab {
+    font-size: 14px;
+    font-weight: 600;
+    padding: 6px 4px 10px 4px;
+  }
+  body.app-entered:not(.mission-active) .pill-tab::after {
+    left: 50%;
+    right: auto;
+    bottom: 2px;
+    width: 5px;
+    height: 5px;
+    margin-left: -2.5px;
+    border-radius: 50%;
+    background: #FF6B2B;
+    box-shadow: 0 0 8px rgba(255, 107, 43, 0.72);
+    transform: scale(0);
+    transform-origin: center;
+  }
+  body.app-entered:not(.mission-active) .pill-tab.active::after {
+    transform: scale(1);
+    opacity: 1;
+  }
+  body.app-entered.theme-dark:not(.mission-active) .pill-tab {
+    color: rgba(255, 255, 255, 0.60);
+    text-shadow: none;
+  }
+  body.app-entered.theme-dark:not(.mission-active) .pill-tab.active span,
+  body.app-entered.theme-dark:not(.mission-active) .pill-tab:hover span {
+    background: none;
+    color: #FFFFFF;
+    filter: none;
+  }
+  body.app-entered.theme-light:not(.mission-active) .pill-tab {
+    color: #64748B;
+    text-shadow: none;
+  }
+  body.app-entered.theme-light:not(.mission-active) .pill-tab.active span,
+  body.app-entered.theme-light:not(.mission-active) .pill-tab:hover span {
+    background: none;
+    color: #FF6B2B;
+    filter: none;
+  }
+  #home-topbar #home-search-pill {
+    height: 34px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+  body.theme-dark:not(.mission-active) #home-topbar #home-search-pill {
+    background: rgba(255, 255, 255, 0.065);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  body.theme-light:not(.mission-active) #home-topbar #home-search-pill {
+    background: rgba(15, 23, 42, 0.045);
+    border-color: rgba(15, 23, 42, 0.09);
+  }
+  #home-topbar #home-notif-btn,
+  #home-topbar #home-ops-pill {
+    height: 34px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+  #home-topbar #home-notif-btn {
+    width: 34px;
+  }
+  body.theme-dark:not(.mission-active) #home-topbar #home-notif-btn,
+  body.theme-dark:not(.mission-active) #home-topbar #home-ops-pill {
+    background: rgba(255, 255, 255, 0.065);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  body.theme-light:not(.mission-active) #home-topbar #home-notif-btn,
+  body.theme-light:not(.mission-active) #home-topbar #home-ops-pill {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(15, 23, 42, 0.09);
+  }
+  .home-ops-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+  body.theme-dark:not(.mission-active) .home-ops-badge {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.86);
+  }
+  body.theme-light:not(.mission-active) .home-ops-badge {
+    background: rgba(15, 23, 42, 0.055);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    color: #334155;
+  }
+
+  /* 2) Full-Bleed 3D Earth Globe Behind Floating Studio Panel in BOTH Dark & Light Mode */
+  body.app-entered.home-panel-docked:not(.mission-active) #pymaplibregl,
+  body.app-entered.home-panel-docked:not(.mission-active) #wind-canvas {
+    width: 100vw !important;
+    right: 0 !important;
+    border-radius: 0 !important;
+  }
+  body.app-entered.home-panel-docked:not(.mission-active) #sim-control-bar {
+    left: 50% !important;
+  }
+  body:not(.mission-active) .gnss-slot-meter {
+    display: block;
+  }
+
+  /* 3) Slim Floating Vertical Capsule Left Dock in BOTH Dark & Light Mode */
+  body:not(.mission-active) #side-glass-dock {
+    left: 16px;
+    width: 56px;
+    height: auto;
+    padding: 7px;
+    gap: 8px;
+    border-radius: 9999px;
+    pointer-events: auto;
+    backdrop-filter: blur(28px) saturate(170%);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+  }
+  body:not(.mission-active) #side-dock-glass,
+  body:not(.mission-active) #side-dock-rim {
+    display: none;
+  }
+  body.theme-dark:not(.mission-active) #side-glass-dock {
+    background: rgba(16, 18, 22, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 20px 46px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+  body.theme-light:not(.mission-active) #side-glass-dock {
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.86);
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.10), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+  }
+  body:not(.mission-active) .dock-btn {
+    width: 42px;
+    height: 42px;
+    box-shadow: none;
+  }
+  body.theme-light:not(.mission-active) .dock-btn {
+    background: rgba(255, 255, 255, 0.45);
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    color: #334155;
+  }
+  body.theme-light:not(.mission-active) .dock-btn:hover {
+    background: rgba(255, 107, 43, 0.12);
+    border-color: rgba(255, 107, 43, 0.34);
+    color: #FF6B2B;
+  }
+  body:not(.mission-active) .dock-btn.open {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
+    border-color: rgba(255, 255, 255, 0.36) !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.46) !important;
+  }
+
+  /* 4) Left Floating Glass Popover Card (#dock-popover) */
+  body:not(.mission-active) #dock-popover {
+    left: 84px;
+    border-radius: 22px;
+    backdrop-filter: blur(28px) saturate(170%);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+  }
+  body.theme-dark:not(.mission-active) #dock-popover {
+    background: rgba(16, 18, 22, 0.64);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  body.theme-light:not(.mission-active) #dock-popover {
+    background: rgba(255, 255, 255, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.12), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+    color: #1F2937;
+  }
+  body:not(.mission-active) [data-theme].chip-btn.active {
+    background: rgba(255, 107, 43, 0.14) !important;
+    border: 1.5px solid #FF6B2B !important;
+    color: #FF6B2B !important;
+    box-shadow: 0 0 14px rgba(255, 107, 43, 0.22) !important;
+  }
+  body.theme-dark:not(.mission-active) [data-theme].chip-btn.active {
+    color: #FFFFFF !important;
+  }
+  body:not(.mission-active) .ios-switch.on {
+    background: #FF6B2B !important;
+    box-shadow: 0 0 12px rgba(255, 107, 43, 0.40);
+  }
+  body:not(.mission-active) .chip-btn.active {
+    background: #FF6B2B;
+    border-color: #FF6B2B;
+    color: #FFFFFF;
+  }
+
+  /* 5) Floating Right Bento Glass Studio Panel (#home-sidebar) — BOTH Dark & Light Mode */
+  body:not(.mission-active) #home-sidebar:not(.floating) {
+    top: 78px !important;
+    right: 16px !important;
+    bottom: 16px !important;
+    width: calc(var(--home-side-w) - 24px);
+    border-radius: 24px;
+  }
+  body:not(.mission-active) #home-resize-sidebar {
+    top: 78px;
+    bottom: 16px;
+    right: calc(var(--home-side-w) - 4px);
+  }
+  body.theme-dark:not(.mission-active) #home-sidebar {
+    background: rgba(16, 18, 22, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    box-shadow: 0 26px 56px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+  body.theme-light:not(.mission-active) #home-sidebar {
+    background: rgba(255, 255, 255, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    box-shadow: 0 22px 48px rgba(15, 23, 42, 0.11), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+    color: #1F2937;
+  }
+  body.theme-light:not(.mission-active) .home-side-header {
+    background: rgba(255, 255, 255, 0.36);
+    border-bottom-color: rgba(15, 23, 42, 0.07);
+  }
+  body.theme-light:not(.mission-active) .home-card {
+    background: rgba(255, 255, 255, 0.52);
+    border: 1px solid rgba(255, 255, 255, 0.86);
+    border-radius: 18px;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  }
+  body.theme-light:not(.mission-active) .gnss-dop-box,
+  body.theme-light:not(.mission-active) .gnss-const-pill {
+    background: rgba(255, 255, 255, 0.68);
+    border-color: rgba(15, 23, 42, 0.08);
+    color: #1F2937;
+  }
+  body.theme-light:not(.mission-active) .gnss-fix-badge,
+  body.theme-light:not(.mission-active) .ekf-status-chip {
+    background: rgba(255, 107, 43, 0.14);
+    border-color: rgba(255, 107, 43, 0.36);
+    color: #FF6B2B;
+  }
+  body.theme-light:not(.mission-active) #gnss-skyplot {
+    background: rgba(248, 250, 252, 0.78);
+    border-color: rgba(15, 23, 42, 0.10);
+    box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.06);
+  }
+  body.theme-light:not(.mission-active) .gnss-slot-meter {
+    border-top-color: rgba(15, 23, 42, 0.08);
+  }
+  body.theme-light:not(.mission-active) .gnss-slot-head {
+    color: #64748B;
+  }
+  body.theme-light:not(.mission-active) .gnss-slot-head strong {
+    color: #1F2937;
+  }
+  body.theme-light:not(.mission-active) .gnss-slot-seg {
+    background: rgba(15, 23, 42, 0.08);
+    border-color: rgba(15, 23, 42, 0.06);
+  }
+  body:not(.mission-active) .gnss-slot-seg > span {
+    background: linear-gradient(90deg, #FF6B2B 0%, #FF8C52 100%);
+  }
+
+  /* 6) Bottom Playback HUD & Panel Switcher in Luminous Light & Smoked Dark Glass */
+  body.theme-light:not(.mission-active) #sim-control-bar,
+  body.theme-light:not(.mission-active) #home-panel-btn,
+  body.theme-light:not(.mission-active) #home-panel-menu {
+    background: rgba(255, 255, 255, 0.66);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.11), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+    color: #1F2937;
+  }
+  body:not(.mission-active) .sim-btn-start {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.42);
+  }
+  body:not(.mission-active) #sim-prog-fill {
+    background: linear-gradient(90deg, #FF6B2B 0%, #FF9A66 100%);
+  }
+  body:not(.mission-active) #sim-prog-thumb {
+    border-color: #FF6B2B;
+  }
+  body.theme-dark:not(.mission-active) #home-topbar #home-notif-dot,
+  body.theme-light:not(.mission-active) #home-topbar #home-notif-dot {
+    background: #FF6B2B;
+    box-shadow: 0 0 8px rgba(255, 107, 43, 0.72);
+  }
+
   /* Left-edge drag-to-resize handle (1:1 match with #mp-resize-sidebar!) */
   #home-resize-sidebar {
     display: none;
@@ -4126,49 +4474,51 @@
 <div id="sat-detail-card"></div>
 <div id="sat-hover-card" aria-hidden="true"></div>
 
-<!-- Falco-inspired Home Top Bar (Brand + Search Left, Notification Bell + Ops/Theme Pill Right) -->
-<div id="home-top-left" aria-label="Brand and Search">
-  <div class="home-brand-lockup">
-    <span class="home-brand-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24"><path d="M12 2L3 7l9 4 9-4-9-5zm0 7l-6-2.7V13c0 4.2 3.1 7.6 6 9 2.9-1.4 6-4.8 6-9V6.3L12 9z"/></svg>
-    </span>
-    <span>Studio</span>
-  </div>
-  <div id="home-search-wrap">
-    <div id="home-search-pill">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
-      <input id="home-search-input" type="search" placeholder="Search satellites, coords, panels..." autocomplete="off" spellcheck="false" />
+<!-- Unified Full-Width Floating iOS Liquid Glass Top Navigation Bar (Home 3D) -->
+<header id="home-topbar" aria-label="Studio Top Navigation">
+  <div id="home-top-left" aria-label="Brand and Search">
+    <div class="home-brand-lockup">
+      <span class="home-brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2L3 7l9 4 9-4-9-5zm0 7l-6-2.7V13c0 4.2 3.1 7.6 6 9 2.9-1.4 6-4.8 6-9V6.3L12 9z"/></svg>
+      </span>
+      <span>Studio</span>
     </div>
-    <div id="home-search-results" role="listbox" aria-label="Search Results"></div>
-  </div>
-</div>
-
-<div id="home-top-right" aria-label="Alerts and Theme">
-  <div id="home-notif-wrap">
-    <button id="home-notif-btn" type="button" aria-label="System Alerts" aria-expanded="false" title="Recent Alerts">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-      </svg>
-      <span id="home-notif-dot" class="unread" aria-hidden="true"></span>
-    </button>
-    <div id="home-notif-popover" role="dialog" aria-label="Recent Alerts">
-      <div class="hn-head">
-        <span class="hn-title">Recent Alerts</span>
-        <button id="home-notif-markread" type="button">Mark read</button>
+    <div id="home-search-wrap">
+      <div id="home-search-pill">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+        <input id="home-search-input" type="search" placeholder="Search satellites, coords, panels..." autocomplete="off" spellcheck="false" />
       </div>
-      <div id="home-notif-list" class="feed-list"></div>
+      <div id="home-search-results" role="listbox" aria-label="Search Results"></div>
     </div>
   </div>
-  <button id="home-ops-pill" type="button" title="Click to toggle Dark 3D / Light 3D">
-    <span class="home-ops-avatar" aria-hidden="true">AS</span>
-    <span class="home-ops-text">
-      <span class="home-ops-name">Flight Ops</span>
-      <span id="home-ops-sub">Dark 3D &middot; INS/GNSS</span>
-    </span>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-  </button>
-</div>
+
+  <div id="home-top-right" aria-label="Alerts and Theme">
+    <div id="home-notif-wrap">
+      <button id="home-notif-btn" type="button" aria-label="System Alerts" aria-expanded="false" title="Recent Alerts">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span id="home-notif-dot" class="unread" aria-hidden="true"></span>
+      </button>
+      <div id="home-notif-popover" role="dialog" aria-label="Recent Alerts">
+        <div class="hn-head">
+          <span class="hn-title">Recent Alerts</span>
+          <button id="home-notif-markread" type="button">Mark read</button>
+        </div>
+        <div id="home-notif-list" class="feed-list"></div>
+      </div>
+    </div>
+    <button id="home-ops-pill" type="button" title="Click to toggle Dark 3D / Light 3D">
+      <span class="home-ops-avatar" aria-hidden="true">FO</span>
+      <span class="home-ops-text">
+        <span class="home-ops-name">Flight Ops</span>
+        <span class="home-ops-role" style="font-size:9px;opacity:0.62;">INS / GNSS</span>
+      </span>
+      <span id="home-ops-sub" class="home-ops-badge">Dark 3D &middot; INS/GNSS</span>
+    </button>
+  </div>
+</header>
 
 <!-- Home 3D iPhone Liquid Glass "Panel" Switcher (bottom-right of 3D viewport) -->
 <div id="home-panel-wrap">
@@ -5052,18 +5402,33 @@
     const c = map ? map.getCenter() : { lng: 112.7521, lat: -7.2575 };
     const bearingDeg = map ? map.getBearing() : -12.0;
 
-    const camKey = `${c.lng.toFixed(3)}|${c.lat.toFixed(3)}|${bearingDeg.toFixed(2)}|${pitchDeg.toFixed(2)}|${zoom.toFixed(2)}`;
+    const isLightMode = document.body.classList.contains("theme-light");
+    const camKey = `${isLightMode ? "light" : "dark"}|${c.lng.toFixed(3)}|${c.lat.toFixed(3)}|${bearingDeg.toFixed(2)}|${pitchDeg.toFixed(2)}|${zoom.toFixed(2)}`;
     if (camKey === lastStarCamKey) return;
     lastStarCamKey = camKey;
 
-    // Langit ruang angkasa slate sedikit tint ungu-indigo lembut (#303542 -> #272b38)
+    // Light Mode: luminous clean daylight studio backdrop (Gemini_Generated_Image_Light.jpeg)
+    if (isLightMode) {
+      const dayGrad = starCtx.createRadialGradient(
+        starW * 0.5, starH * 0.50, Math.min(starW, starH) * 0.14,
+        starW * 0.5, starH * 0.50, Math.max(starW, starH) * 0.80
+      );
+      dayGrad.addColorStop(0, "#FFFFFF");
+      dayGrad.addColorStop(0.55, "#F4F6FA");
+      dayGrad.addColorStop(1, "#E8EDF5");
+      starCtx.fillStyle = dayGrad;
+      starCtx.fillRect(0, 0, starW, starH);
+      return;
+    }
+
+    // Dark Mode: deep obsidian orbital space backdrop (Gemini_Generated_Image_Dark.jpeg)
     const spaceGrad = starCtx.createRadialGradient(
       starW * 0.5, starH * 0.52, Math.min(starW, starH) * 0.12,
       starW * 0.5, starH * 0.52, Math.max(starW, starH) * 0.78
     );
-    spaceGrad.addColorStop(0, "#333746");
-    spaceGrad.addColorStop(0.55, "#2f3341");
-    spaceGrad.addColorStop(1, "#262a36");
+    spaceGrad.addColorStop(0, "#141923");
+    spaceGrad.addColorStop(0.55, "#0D1118");
+    spaceGrad.addColorStop(1, "#06080C");
     starCtx.fillStyle = spaceGrad;
     starCtx.fillRect(0, 0, starW, starH);
 
@@ -6207,6 +6572,11 @@
       if (window.__ekfCharts && typeof window.__ekfCharts.redraw === "function") {
         window.__ekfCharts.redraw();
       }
+      lastStarCamKey = "";
+      renderStarfield(map);
+      if (homePanelState.gnss && typeof renderGnssHud === "function" && lastGnssSolDetail) {
+        renderGnssHud(lastGnssSolDetail);
+      }
       if (typeof scheduleHomeMapResize === "function") {
         scheduleHomeMapResize();
       }
@@ -6953,8 +7323,9 @@
       const R = W * 0.43;
       lastSkyplotDots = [];
 
+      const isLightSky = document.body.classList.contains("theme-light") && !document.body.classList.contains("mission-active");
       ctx.clearRect(0, 0, W, H);
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
+      ctx.strokeStyle = isLightSky ? "rgba(100, 116, 139, 0.28)" : "rgba(148, 163, 184, 0.26)";
       ctx.lineWidth = 1.5;
       for (const frac of [1.0, 0.6667, 0.3333]) {
         ctx.beginPath();
@@ -6966,7 +7337,7 @@
       ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R);
       ctx.stroke();
 
-      ctx.fillStyle = "rgba(226, 232, 240, 0.72)";
+      ctx.fillStyle = isLightSky ? "rgba(51, 65, 85, 0.78)" : "rgba(226, 232, 240, 0.72)";
       ctx.font = "700 13px 'Plus Jakarta Sans', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -7016,7 +7387,7 @@
         const d = lastSkyplotDots[i];
         const ch = d.ch;
         const isSel = selectedHudNorad === ch.noradId;
-        let fillCol = HUD_CONST_COLORS[ch.const] || "#34d399";
+        let fillCol = isLightSky ? "#FF6B2B" : (HUD_CONST_COLORS[ch.const] || "#FF6B2B");
         if (ch.vis === "OBSTRUCTED_NLOS") fillCol = "#94a3b8";
         else if (ch.vis === "JAMMED_LOST_LOCK") fillCol = "#f87171";
         else if (ch.vis === "LOCKED_DEGRADED") fillCol = "#fb923c";
@@ -7029,7 +7400,7 @@
         ctx.fillStyle = fillCol;
         ctx.fill();
         ctx.lineWidth = isSel ? 2.4 : 1.2;
-        ctx.strokeStyle = isSel ? "#ffffff" : "rgba(15, 23, 42, 0.9)";
+        ctx.strokeStyle = isSel ? "#ffffff" : (isLightSky ? "#ffffff" : "rgba(15, 23, 42, 0.9)");
         ctx.stroke();
         ctx.restore();
       }

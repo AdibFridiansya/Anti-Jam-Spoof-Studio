@@ -11,13 +11,13 @@
   "use strict";
 
   const MAX_LIVE_PTS = 320;
-  const C_EKF = "#F16A36";
-  const C_EKF_GLOW = "rgba(255, 134, 72, 0.52)";
+  const C_EKF = "#FF6B2B";
+  const C_EKF_GLOW = "rgba(255, 107, 43, 0.48)";
   const C_GNSS = "#FFFFFF";
-  const C_GNSS_SHADOW = "rgba(80, 56, 38, 0.34)";
-  const C_RULER = "rgba(92, 74, 58, 0.28)";
-  const C_LABEL = "#6E5F52";
-  const C_INK = "#1C1917";
+  const C_GNSS_SHADOW = "rgba(15, 23, 42, 0.32)";
+  const C_RULER = "rgba(100, 116, 139, 0.24)";
+  const C_LABEL = "#64748B";
+  const C_INK = "#1F2937";
 
   const CHART_KINDS = ["map", "vN", "vE", "vD", "height"];
   const UNIT_MAP = { vN: "m/s", vE: "m/s", vD: "m/s", height: "m", map: "m" };
@@ -182,42 +182,42 @@
     );
   }
 
-  // Light Mode: warm frosted sandstone/amber backdrop (unchanged).
-  // Dark Mode: Falco smoked charcoal-olive glass with warm amber glow & 1px white rim.
+  // Dark Mode: smoked obsidian iOS Liquid Glass.
+  // Light Mode: luminous frosted platinum glass (crisp contrast for both #FF6B2B EKF & #FFFFFF GNSS).
   function paintReferenceBackdrop(ctx, w, h) {
     const dark = isDarkTheme();
     roundRectPath(ctx, 0, 0, w, h, 14);
     const bg = ctx.createLinearGradient(0, 0, 0, h);
     if (dark) {
-      bg.addColorStop(0, "rgba(26, 28, 25, 0.72)");
-      bg.addColorStop(0.58, "rgba(20, 22, 19, 0.78)");
-      bg.addColorStop(1, "rgba(15, 17, 15, 0.84)");
+      bg.addColorStop(0, "rgba(18, 22, 28, 0.72)");
+      bg.addColorStop(0.58, "rgba(14, 17, 23, 0.78)");
+      bg.addColorStop(1, "rgba(11, 14, 19, 0.86)");
     } else {
-      bg.addColorStop(0, "rgba(222, 206, 190, 0.88)");
-      bg.addColorStop(0.55, "rgba(208, 189, 170, 0.86)");
-      bg.addColorStop(1, "rgba(196, 175, 155, 0.90)");
+      bg.addColorStop(0, "rgba(241, 245, 249, 0.84)");
+      bg.addColorStop(0.58, "rgba(232, 238, 246, 0.78)");
+      bg.addColorStop(1, "rgba(222, 230, 240, 0.84)");
     }
     ctx.fillStyle = bg;
     ctx.fill();
 
-    // Soft warm spotlight near upper-center (echoing reference glow)
+    // Soft Safety Orange radial spotlight near upper-center
     ctx.save();
     roundRectPath(ctx, 0, 0, w, h, 14);
     ctx.clip();
     const glow = ctx.createRadialGradient(w * 0.56, h * 0.34, 8, w * 0.56, h * 0.34, w * 0.55);
     if (dark) {
-      glow.addColorStop(0, "rgba(241, 106, 54, 0.14)");
-      glow.addColorStop(1, "rgba(241, 106, 54, 0)");
+      glow.addColorStop(0, "rgba(255, 107, 43, 0.14)");
+      glow.addColorStop(1, "rgba(255, 107, 43, 0)");
     } else {
-      glow.addColorStop(0, "rgba(255, 224, 198, 0.42)");
-      glow.addColorStop(1, "rgba(255, 224, 198, 0)");
+      glow.addColorStop(0, "rgba(255, 107, 43, 0.10)");
+      glow.addColorStop(1, "rgba(255, 107, 43, 0)");
     }
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
 
     roundRectPath(ctx, 0.5, 0.5, w - 1, h - 1, 14);
-    ctx.strokeStyle = dark ? "rgba(255, 255, 255, 0.11)" : "rgba(255, 255, 255, 0.62)";
+    ctx.strokeStyle = dark ? "rgba(255, 255, 255, 0.12)" : "rgba(255, 255, 255, 0.92)";
     ctx.lineWidth = 1;
     ctx.stroke();
   }
