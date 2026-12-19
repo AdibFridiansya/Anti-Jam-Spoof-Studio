@@ -6328,11 +6328,8 @@ def build_map_html() -> str:
   function attachEarthAtmosphereLayers(map) {{
     if (!map) return;
 
-    const OUTER_ID = "earth-atmosphere-outer";
-    const INNER_ID = "earth-atmosphere-inner";
-    const hasOuter = !!map.getLayer(OUTER_ID);
-    const hasInner = !!map.getLayer(INNER_ID);
-    if (hasOuter && hasInner) return;
+    const GLOW_ID = "earth-atmosphere-glow";
+    if (map.getLayer(GLOW_ID)) return;
 
     function mulMat4(a, b) {{
       const out = new Float32Array(16);
@@ -6378,36 +6375,6 @@ def build_map_html() -> str:
       return inv;
     }}
 
-    function buildUnitSphereMesh(lonSegs, latSegs) {{
-      const verts = [];
-      const indices = [];
-      for (let j = 0; j <= latSegs; j++) {{
-        const v = j / latSegs;
-        const lat = (v - 0.5) * Math.PI;
-        const cLat = Math.cos(lat);
-        const sLat = Math.sin(lat);
-        for (let i = 0; i <= lonSegs; i++) {{
-          const u = i / lonSegs;
-          const lon = u * Math.PI * 2.0 - Math.PI;
-          verts.push(cLat * Math.cos(lon), cLat * Math.sin(lon), sLat);
-        }}
-      }}
-      const stride = lonSegs + 1;
-      for (let j = 0; j < latSegs; j++) {{
-        for (let i = 0; i < lonSegs; i++) {{
-          const a = j * stride + i;
-          const b = a + 1;
-          const c = a + stride;
-          const d = c + 1;
-          indices.push(a, b, c, b, d, c);
-        }}
-      }}
-      return {{
-        verts: new Float32Array(verts),
-        indices: new Uint16Array(indices)
-      }};
-    }}
-
     function computeGlobeFrame(m, mainMatrix) {{
       if (!m || !m.transform || typeof m.transform.getMatrixForModel !== "function") return null;
       if (m.transform.isGlobeRendering === false) return null;
@@ -6446,10 +6413,7 @@ def build_map_html() -> str:
       const mvp = mulMat4(mainMatrix, modelMat);
       const invMvp = invMat4(mvp);
       if (!invMvp) return null;
-      const w = invMvp[11];
-      if (!Number.isFinite(w) || Math.abs(w) < 1e-8) return null;
-      const camPos = new Float32Array([invMvp[8] / w, invMvp[9] / w, invMvp[10] / w]);
-      return {{ mvp, camPos, det }};
+      return {{ invMvp }};
     }}
 
     function compileProgram(gl, vsSrc, fsSrc) {{
@@ -6470,28 +6434,25 @@ def build_map_html() -> str:
       return prog;
     }}
 
-    // Cache resource bersama per WebGL context pada map
+    // Cache resource bersama per WebGL context pada map (fullscreen quad + land mask texture)
     if (!map.__earthAtmoShared || map.__earthAtmoShared.disposed) {{
       const shared = {{
         gl: null,
         tex: null,
         vbo: null,
-        ibo: null,
-        indexCount: 0,
         refs: 0,
         disposed: false,
         imgStarted: false,
         ensure(m, gl) {{
           if (!this.vbo) {{
             this.gl = gl;
-            const mesh = buildUnitSphereMesh(64, 32);
             this.vbo = gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-            gl.bufferData(gl.ARRAY_BUFFER, mesh.verts, gl.STATIC_DRAW);
-            this.ibo = gl.createBuffer();
-            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
-            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
-            this.indexCount = mesh.indices.length;
+            gl.bufferData(
+              gl.ARRAY_BUFFER,
+              new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+              gl.STATIC_DRAW
+            );
           }}
           if (!this.tex) {{
             this.tex = gl.createTexture();
@@ -6527,10 +6488,8 @@ def build_map_html() -> str:
           if (this.refs === 0 && !this.disposed) {{
             this.disposed = true;
             if (this.vbo) gl.deleteBuffer(this.vbo);
-            if (this.ibo) gl.deleteBuffer(this.ibo);
             if (this.tex) gl.deleteTexture(this.tex);
             this.vbo = null;
-            this.ibo = null;
             this.tex = null;
           }}
         }}
@@ -6539,188 +6498,172 @@ def build_map_html() -> str:
     }}
     const shared = map.__earthAtmoShared;
 
-    const commonVsSrc = `
-      attribute vec3 a_dir;
-      uniform mat4 u_mvp;
-      uniform float u_radius;
-      varying vec3 v_dir;
+    // Analytical ray-cast fullscreen quad: tidak pernah ter-clip oleh horizon farZ MapLibre!
+    const quadVsSrc = `
+      attribute vec2 a_pos;
+      varying vec2 v_ndc;
       void main() {{
-        v_dir = a_dir;
-        gl_Position = u_mvp * vec4(a_dir * u_radius, 1.0);
+        v_ndc = a_pos;
+        gl_Position = vec4(a_pos, 0.0, 1.0);
       }}
     `;
 
-    const outerFsSrc = `
-      precision mediump float;
-      varying vec3 v_dir;
-      uniform vec3 u_camPos;
-      uniform float u_radius;
+    const glowFsSrc = `
+      precision highp float;
+      varying vec2 v_ndc;
+      uniform mat4 u_invMvp;
+      uniform float u_outerRadius;
       uniform float u_zoomFade;
       uniform float u_isDark;
       uniform sampler2D u_landMask;
-      void main() {{
-        vec3 P = normalize(v_dir) * u_radius;
-        vec3 D = normalize(P - u_camPos);
-        float tClosest = dot(-u_camPos, D);
-        vec3 Pclosest = u_camPos + D * tClosest;
-        float dist = length(Pclosest);
-        float h = clamp((dist - 0.992) / (u_radius - 0.992), 0.0, 1.0);
-        float halo = pow(1.0 - h, 2.75);
-        vec3 Nlimb = normalize(Pclosest);
-        float lon = atan(Nlimb.y, Nlimb.x);
-        float lat = asin(clamp(Nlimb.z, -1.0, 1.0));
-        vec2 uv = vec2(lon / 6.28318530718 + 0.5, 0.5 - lat / 3.14159265359);
-        float land = texture2D(u_landMask, uv).r;
-        float landMix = smoothstep(0.16, 0.76, land);
-        float edgePow = pow(1.0 - h, 1.4);
 
-        vec3 oceanDark = mix(vec3(0.11, 0.45, 0.92), vec3(0.42, 0.78, 1.00), edgePow);
-        vec3 landDark  = mix(vec3(0.84, 0.62, 0.26), vec3(1.00, 0.91, 0.66), edgePow);
-        float aDark    = clamp(halo * 0.94 * u_zoomFade, 0.0, 1.0);
-
-        vec3 oceanLight = mix(vec3(0.22, 0.60, 0.96), vec3(0.46, 0.80, 1.00), edgePow);
-        vec3 landLight  = mix(vec3(0.86, 0.66, 0.30), vec3(0.96, 0.84, 0.52), edgePow);
-        float aLight    = clamp(halo * 0.56 * u_zoomFade, 0.0, 0.85);
-
-        vec3 col = mix(mix(oceanLight, landLight, landMix), mix(oceanDark, landDark, landMix), u_isDark);
-        float alpha = mix(aLight, aDark, u_isDark);
-        if (alpha < 0.004) discard;
-        gl_FragColor = vec4(col * alpha, alpha);
-      }}
-    `;
-
-    const innerFsSrc = `
-      precision mediump float;
-      varying vec3 v_dir;
-      uniform vec3 u_camPos;
-      uniform float u_zoomFade;
-      uniform float u_isDark;
-      uniform sampler2D u_landMask;
-      void main() {{
-        vec3 N = normalize(v_dir);
-        vec3 V = normalize(u_camPos - N);
-        float ndotv = max(dot(N, V), 0.0);
-        float rim = pow(1.0 - ndotv, 4.4);
-        if (rim < 0.004) discard;
+      float sampleLandMix(vec3 N) {{
         float lon = atan(N.y, N.x);
         float lat = asin(clamp(N.z, -1.0, 1.0));
         vec2 uv = vec2(lon / 6.28318530718 + 0.5, 0.5 - lat / 3.14159265359);
         float land = texture2D(u_landMask, uv).r;
-        float landMix = smoothstep(0.16, 0.76, land);
+        return smoothstep(0.14, 0.72, land);
+      }}
 
-        vec3 oceanDark = vec3(0.36, 0.74, 1.00);
-        vec3 landDark  = vec3(1.00, 0.87, 0.58);
-        float aDark    = clamp(rim * 0.68 * u_zoomFade, 0.0, 0.82);
+      void main() {{
+        vec4 p0 = u_invMvp * vec4(v_ndc, -0.5, 1.0);
+        vec4 p1 = u_invMvp * vec4(v_ndc,  0.5, 1.0);
+        vec3 ro = p0.xyz / p0.w;
+        vec3 rd = normalize(p1.xyz / p1.w - ro);
+        float tClosest = dot(-ro, rd);
+        if (tClosest <= 0.0) discard;
+        vec3 Pclosest = ro + rd * tClosest;
+        float dist = length(Pclosest);
+        if (dist >= u_outerRadius) discard;
 
-        vec3 oceanLight = vec3(0.28, 0.66, 0.98);
-        vec3 landLight  = vec3(0.96, 0.80, 0.44);
-        float aLight    = clamp(rim * 0.42 * u_zoomFade, 0.0, 0.72);
+        vec3 col;
+        float alpha;
 
-        vec3 col = mix(mix(oceanLight, landLight, landMix), mix(oceanDark, landDark, landMix), u_isDark);
-        float alpha = mix(aLight, aDark, u_isDark);
+        if (dist >= 1.0) {{
+          // Halo atmosfer luar (di luar permukaan Bumi -> ruang angkasa)
+          float h = clamp((dist - 1.0) / (u_outerRadius - 1.0), 0.0, 1.0);
+          float halo = exp(-h * 3.6) * (1.0 - h * h);
+          vec3 Nlimb = normalize(Pclosest);
+          float landMix = sampleLandMix(Nlimb);
+          float edgePow = pow(1.0 - h, 1.35);
+
+          vec3 oceanDark = mix(vec3(0.10, 0.44, 0.94), vec3(0.42, 0.80, 1.00), edgePow);
+          vec3 landDark  = mix(vec3(0.86, 0.62, 0.24), vec3(1.00, 0.92, 0.68), edgePow);
+          float aDark    = clamp(halo * 0.95 * u_zoomFade, 0.0, 0.96);
+
+          vec3 oceanLight = mix(vec3(0.20, 0.58, 0.96), vec3(0.46, 0.80, 1.00), edgePow);
+          vec3 landLight  = mix(vec3(0.86, 0.65, 0.28), vec3(0.98, 0.86, 0.54), edgePow);
+          float aLight    = clamp(halo * 0.58 * u_zoomFade, 0.0, 0.82);
+
+          col = mix(mix(oceanLight, landLight, landMix), mix(oceanDark, landDark, landMix), u_isDark);
+          alpha = mix(aLight, aDark, u_isDark);
+        }} else {{
+          // Rim Fresnel dalam (di atas tepi lengkungan permukaan Bumi)
+          float thc = sqrt(max(0.0, 1.0 - dist * dist));
+          vec3 N = normalize(ro + rd * (tClosest - thc));
+          float ndotv = max(dot(N, -rd), 0.0);
+          float rim = pow(1.0 - ndotv, 3.0);
+          if (rim < 0.004) discard;
+          float landMix = sampleLandMix(N);
+
+          vec3 oceanDark = vec3(0.38, 0.78, 1.00);
+          vec3 landDark  = vec3(1.00, 0.89, 0.60);
+          float aDark    = clamp(rim * 0.78 * u_zoomFade, 0.0, 0.88);
+
+          vec3 oceanLight = vec3(0.30, 0.68, 0.98);
+          vec3 landLight  = vec3(0.96, 0.82, 0.46);
+          float aLight    = clamp(rim * 0.46 * u_zoomFade, 0.0, 0.74);
+
+          col = mix(mix(oceanLight, landLight, landMix), mix(oceanDark, landDark, landMix), u_isDark);
+          alpha = mix(aLight, aDark, u_isDark);
+        }}
+
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(col * alpha, alpha);
       }}
     `;
 
-    function makeAtmoLayer(id, fsSrc, isOuter) {{
-      return {{
-        id,
-        type: "custom",
-        renderingMode: "3d",
-        onAdd(m, gl) {{
-          this._map = m;
-          shared.refs += 1;
-          shared.ensure(m, gl);
-          this._prog = compileProgram(gl, commonVsSrc, fsSrc);
-          this._aDir = gl.getAttribLocation(this._prog, "a_dir");
-          this._uMvp = gl.getUniformLocation(this._prog, "u_mvp");
-          this._uRadius = gl.getUniformLocation(this._prog, "u_radius");
-          this._uCamPos = gl.getUniformLocation(this._prog, "u_camPos");
-          this._uZoomFade = gl.getUniformLocation(this._prog, "u_zoomFade");
-          this._uIsDark = gl.getUniformLocation(this._prog, "u_isDark");
-          this._uLandMask = gl.getUniformLocation(this._prog, "u_landMask");
-        }},
-        render(gl, options) {{
-          const m = this._map;
-          if (!m || !this._prog || !shared.vbo || !shared.ibo || !shared.tex) return;
-          if (window.__activeViewMode === "mission") return;
-          const zoom = m.getZoom();
-          if (zoom >= 5.4) return;
-          const projData = options && options.defaultProjectionData;
-          const mainMatrix = projData && projData.mainMatrix ? projData.mainMatrix : options;
-          if (!mainMatrix || mainMatrix.length !== 16) return;
-          const projTrans = (projData && typeof projData.projectionTransition === "number")
-            ? projData.projectionTransition
-            : 1.0;
-          if (projTrans < 0.05) return;
+    const glowLayer = {{
+      id: GLOW_ID,
+      type: "custom",
+      renderingMode: "2d",
+      onAdd(m, gl) {{
+        this._map = m;
+        shared.refs += 1;
+        shared.ensure(m, gl);
+        this._prog = compileProgram(gl, quadVsSrc, glowFsSrc);
+        this._aPos = gl.getAttribLocation(this._prog, "a_pos");
+        this._uInvMvp = gl.getUniformLocation(this._prog, "u_invMvp");
+        this._uOuterRadius = gl.getUniformLocation(this._prog, "u_outerRadius");
+        this._uZoomFade = gl.getUniformLocation(this._prog, "u_zoomFade");
+        this._uIsDark = gl.getUniformLocation(this._prog, "u_isDark");
+        this._uLandMask = gl.getUniformLocation(this._prog, "u_landMask");
+      }},
+      render(gl, options) {{
+        const m = this._map;
+        if (!m || !this._prog || !shared.vbo || !shared.tex) return;
+        if (window.__activeViewMode === "mission") return;
+        const zoom = m.getZoom();
+        if (zoom >= 5.4) return;
+        const projData = options && options.defaultProjectionData;
+        const mainMatrix = projData && projData.mainMatrix ? projData.mainMatrix : options;
+        if (!mainMatrix || mainMatrix.length !== 16) return;
+        const projTrans = (projData && typeof projData.projectionTransition === "number")
+          ? projData.projectionTransition
+          : 1.0;
+        if (projTrans < 0.05) return;
 
-          const frame = computeGlobeFrame(m, mainMatrix);
-          if (!frame) return;
+        const frame = computeGlobeFrame(m, mainMatrix);
+        if (!frame) return;
 
-          const isDark = currentMode === "dark";
-          const zoomFade = Math.max(0.0, Math.min(1.0, 1.0 - Math.max(0.0, (zoom - 3.3) / 1.9))) * projTrans;
-          if (zoomFade < 0.004) return;
-          const radius = isOuter ? (isDark ? 1.078 : 1.062) : 1.001;
+        const isDark = currentMode === "dark";
+        const zoomFade = Math.max(0.0, Math.min(1.0, 1.0 - Math.max(0.0, (zoom - 3.3) / 1.9))) * projTrans;
+        if (zoomFade < 0.004) return;
+        const outerRadius = isDark ? 1.095 : 1.072;
 
-          gl.useProgram(this._prog);
-          gl.bindBuffer(gl.ARRAY_BUFFER, shared.vbo);
-          gl.enableVertexAttribArray(this._aDir);
-          gl.vertexAttribPointer(this._aDir, 3, gl.FLOAT, false, 0, 0);
-          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, shared.ibo);
+        gl.useProgram(this._prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, shared.vbo);
+        gl.enableVertexAttribArray(this._aPos);
+        gl.vertexAttribPointer(this._aPos, 2, gl.FLOAT, false, 0, 0);
 
-          gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D, shared.tex);
-          gl.uniform1i(this._uLandMask, 0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, shared.tex);
+        gl.uniform1i(this._uLandMask, 0);
 
-          gl.uniformMatrix4fv(this._uMvp, false, frame.mvp);
-          gl.uniform1f(this._uRadius, radius);
-          gl.uniform3fv(this._uCamPos, frame.camPos);
-          gl.uniform1f(this._uZoomFade, zoomFade);
-          gl.uniform1f(this._uIsDark, isDark ? 1.0 : 0.0);
+        gl.uniformMatrix4fv(this._uInvMvp, false, frame.invMvp);
+        gl.uniform1f(this._uOuterRadius, outerRadius);
+        gl.uniform1f(this._uZoomFade, zoomFade);
+        gl.uniform1f(this._uIsDark, isDark ? 1.0 : 0.0);
 
-          gl.disable(gl.DEPTH_TEST);
-          gl.depthMask(false);
-          gl.enable(gl.BLEND);
-          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-          gl.enable(gl.CULL_FACE);
-          if (isOuter) {{
-            gl.cullFace(frame.det >= 0 ? gl.FRONT : gl.BACK);
-          }} else {{
-            gl.cullFace(frame.det >= 0 ? gl.BACK : gl.FRONT);
-          }}
+        gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(false);
+        gl.disable(gl.CULL_FACE);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-          gl.drawElements(gl.TRIANGLES, shared.indexCount, gl.UNSIGNED_SHORT, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-          gl.disable(gl.CULL_FACE);
-          gl.depthMask(true);
-          gl.disableVertexAttribArray(this._aDir);
-          gl.bindTexture(gl.TEXTURE_2D, null);
-        }},
-        onRemove(m, gl) {{
-          if (this._prog) gl.deleteProgram(this._prog);
-          this._prog = null;
-          shared.release(gl);
-        }}
-      }};
-    }}
+        gl.depthMask(true);
+        gl.disableVertexAttribArray(this._aPos);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+      }},
+      onRemove(m, gl) {{
+        if (this._prog) gl.deleteProgram(this._prog);
+        this._prog = null;
+        shared.release(gl);
+      }}
+    }};
 
     const styleLayers = map.getStyle()?.layers || [];
-    if (!hasOuter) {{
-      const firstLayerId = styleLayers.length > 0 ? styleLayers[0].id : undefined;
-      map.addLayer(makeAtmoLayer(OUTER_ID, outerFsSrc, true), firstLayerId);
-    }}
-    if (!hasInner) {{
-      let beforeLabelId = undefined;
-      for (const l of styleLayers) {{
-        const lid = l.id || "";
-        if (lid.includes("boundary") || l.type === "symbol" || lid.startsWith("gnss-")) {{
-          beforeLabelId = lid;
-          break;
-        }}
+    let beforeLabelId = undefined;
+    for (const l of styleLayers) {{
+      const lid = l.id || "";
+      if (lid.includes("boundary") || l.type === "symbol" || lid.startsWith("gnss-")) {{
+        beforeLabelId = lid;
+        break;
       }}
-      map.addLayer(makeAtmoLayer(INNER_ID, innerFsSrc, false), beforeLabelId);
     }}
+    map.addLayer(glowLayer, beforeLabelId);
   }}
 
   // WebGL CustomLayer kabut horizon KHUSUS permukaan tanah/jalan/sungai — diletakkan tepat SEBELUM building-3d-colored
