@@ -2162,63 +2162,6 @@ def build_map_html() -> str:
     background: #FFFFFF;
     box-shadow: 0 0 0 1px rgba(120, 113, 108, 0.30);
   }
-  .ekf-panel-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .ekf-mini-pill {
-    appearance: none;
-    border: 1px solid rgba(226, 208, 192, 0.9);
-    background: rgba(255, 255, 255, 0.72);
-    color: #78716C;
-    font-family: inherit;
-    font-size: 9.4px;
-    font-weight: 700;
-    padding: 3px 7px;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: all 0.14s ease;
-    white-space: nowrap;
-  }
-  .ekf-mini-pill.active {
-    background: linear-gradient(180deg, #F47A45 0%, #E05824 100%);
-    color: #FFFFFF;
-    border-color: transparent;
-    box-shadow: 0 2px 6px rgba(224, 88, 36, 0.25);
-  }
-  .ekf-mini-icon {
-    appearance: none;
-    border: 1px solid rgba(226, 208, 192, 0.85);
-    background: rgba(255, 255, 255, 0.78);
-    color: #57534E;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.14s ease;
-  }
-  .ekf-mini-icon:hover {
-    background: #FFFFFF;
-    color: #1C1917;
-  }
-  .ekf-mini-icon.active {
-    background: rgba(241, 106, 54, 0.16);
-    border-color: rgba(241, 106, 54, 0.45);
-    color: #C2410C;
-  }
-  .ekf-mini-icon svg {
-    width: 11px;
-    height: 11px;
-    stroke: currentColor;
-    fill: none;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
   .ekf-card-meta-line {
     font-size: 9.5px;
     font-weight: 600;
@@ -3749,16 +3692,6 @@ def build_map_html() -> str:
           <span class="ekf-leg-dot">EKF</span>
           <span class="ekf-leg-line">GNSS</span>
         </div>
-        <div class="ekf-panel-actions">
-          <button class="ekf-mini-pill active" type="button" data-ekf-src-pill="live">Live</button>
-          <button class="ekf-mini-pill" type="button" data-ekf-src-pill="dataset">CSV</button>
-          <button class="ekf-mini-icon active" type="button" data-ekf-overlay-toggle title="Toggle GNSS overlay">
-            <svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-7"/></svg>
-          </button>
-          <button class="ekf-mini-icon" type="button" data-ekf-reset-btn title="Reset live buffer / Re-run CSV">
-            <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-          </button>
-        </div>
       </div>
       <div class="ekf-card-meta-line" id="ekf-card-meta">Live C++ ExtendedKF &middot; Event-driven GNSS</div>
       <div class="ekf-sub-stack">
@@ -3801,16 +3734,6 @@ def build_map_html() -> str:
         <div class="ekf-panel-legend">
           <span class="ekf-leg-line">GNSS</span>
           <span class="ekf-leg-dot">EKF</span>
-        </div>
-        <div class="ekf-panel-actions">
-          <button class="ekf-mini-pill active" type="button" data-ekf-src-pill="live">Live</button>
-          <button class="ekf-mini-pill" type="button" data-ekf-src-pill="dataset">CSV</button>
-          <button class="ekf-mini-icon active" type="button" data-ekf-overlay-toggle title="Toggle EKF overlay">
-            <svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-7"/></svg>
-          </button>
-          <button class="ekf-mini-icon" type="button" data-ekf-reset-btn title="Reset live buffer / Re-run CSV">
-            <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-          </button>
         </div>
       </div>
       <div class="ekf-card-meta-line" id="gnss-card-meta">Event-driven GNSSConstellation</div>
