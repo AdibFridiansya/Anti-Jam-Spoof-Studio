@@ -5407,7 +5407,7 @@
     if (camKey === lastStarCamKey) return;
     lastStarCamKey = camKey;
 
-    // Light Mode: luminous clean daylight studio backdrop (Gemini_Generated_Image_Light.jpeg)
+    // Light Mode: luminous clean daylight studio backdrop + soft blue atmospheric rim glow (matching Dark Mode!)
     if (isLightMode) {
       const dayGrad = starCtx.createRadialGradient(
         starW * 0.5, starH * 0.50, Math.min(starW, starH) * 0.14,
@@ -5419,7 +5419,14 @@
       starCtx.fillStyle = dayGrad;
       starCtx.fillRect(0, 0, starW, starH);
       const mapWrapDay = document.getElementById("pymaplibregl");
-      if (mapWrapDay && mapWrapDay.style.filter !== "none") mapWrapDay.style.filter = "none";
+      if (mapWrapDay) {
+        if (zoom < 4.5) {
+          const sAlpha = (zoom > 3.2 ? Math.max(0, 1 - (zoom - 3.2) / 1.3) : 1) * 0.44;
+          mapWrapDay.style.filter = `drop-shadow(0 0 26px rgba(56, 152, 240, ${sAlpha.toFixed(2)}))`;
+        } else if (mapWrapDay.style.filter !== "none") {
+          mapWrapDay.style.filter = "none";
+        }
+      }
       return;
     }
 
@@ -5541,26 +5548,25 @@
 
   const GEOCOLOR_SOURCE_ID = "geocolor-earth";
   const GEOCOLOR_LAYER_ID = "geocolor-earth-layer";
-  const CLOUD_SOURCE_ID = "earth-clouds-src";
-  const CLOUD_LAYER_ID = "earth-clouds-layer";
-  const TERMINATOR_SOURCE_ID = "solar-terminator-src";
-  const TERMINATOR_PENUMBRA_ID = "solar-terminator-penumbra";
-  const TERMINATOR_UMBRA_ID = "solar-terminator-umbra";
+  const CLOUD_WEST_SRC = "earth-clouds-west-src";
+  const CLOUD_EAST_SRC = "earth-clouds-east-src";
+  const CLOUD_WEST_LYR = "earth-clouds-west-layer";
+  const CLOUD_EAST_LYR = "earth-clouds-east-layer";
   const GEOCOLOR_TILE_URL =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 
-  let cachedCloudDataUrl = null;
-  function getProceduralCloudDataUrl() {
-    if (cachedCloudDataUrl) return cachedCloudDataUrl;
-    const W = 512, H = 256;
-    const cv = document.createElement("canvas");
-    cv.width = W;
-    cv.height = H;
-    const ctx = cv.getContext("2d");
-    const img = ctx.createImageData(W, H);
+  let cachedCloudHemispheres = null;
+  function getProceduralCloudHemispheres() {
+    if (cachedCloudHemispheres) return cachedCloudHemispheres;
+    const W = 1024, H = 512;
+    const fullCv = document.createElement("canvas");
+    fullCv.width = W;
+    fullCv.height = H;
+    const fctx = fullCv.getContext("2d");
+    const img = fctx.createImageData(W, H);
     const data = img.data;
 
-    // Fast tileable 2D value noise (periodic in longitude X for seamless 360° globe wrap!)
+    // Periodic 2D value noise in X (seamless 360° wrap around the Earth globe)
     const hash = (ix, iy) => {
       const s = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123;
       return s - Math.floor(s);
@@ -5577,91 +5583,59 @@
       return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
     };
     const fbm = (u, v) => {
-      let sum = 0, amp = 0.52, freq = 6;
-      for (let o = 0; o < 4; o++) {
+      let sum = 0, norm = 0, amp = 0.55, freq = 6;
+      for (let o = 0; o < 5; o++) {
         sum += amp * vNoise(u * freq, v * (freq * 0.5), freq);
+        norm += amp;
         freq *= 2;
         amp *= 0.5;
       }
-      return sum;
+      return sum / norm; // strictly normalized 0..1!
     };
 
+    let nonZero = 0;
     for (let y = 0; y < H; y++) {
       const v = y / (H - 1);
-      const latBand = Math.sin(v * Math.PI); // taper gently near poles
-      // Realistic ITCZ & mid-latitude storm track cloud belts
-      const belt = 0.72 + 0.28 * Math.cos((v - 0.5) * Math.PI * 3.2);
+      const polarFade = Math.pow(Math.sin(v * Math.PI), 0.45);
+      // Swirling ITCZ tropical band + mid-latitude cyclones
+      const belt = 0.86 + 0.14 * Math.cos((v - 0.5) * Math.PI * 3.4);
       for (let x = 0; x < W; x++) {
         const u = x / W;
-        // Domain-warped swirling atmospheric flow
-        const wx = fbm(u + 0.13, v + 0.21) - 0.5;
-        const wy = fbm(u + 0.67, v + 0.43) - 0.5;
-        const n = fbm((u + wx * 0.11 + 1) % 1, Math.max(0, Math.min(1, v + wy * 0.09)));
-        const raw = (n * belt - 0.47) * 2.55;
-        const alpha = Math.max(0, Math.min(1, raw)) * (0.35 + 0.65 * latBand);
+        const wx = fbm((u + 0.17) % 1, v) - 0.5;
+        const wy = fbm((u + 0.63) % 1, Math.min(1, v + 0.08)) - 0.5;
+        const n = fbm((u + wx * 0.14 + 1) % 1, Math.max(0, Math.min(1, v + wy * 0.11)));
+        const val = n * belt;
+        // Soft wispy edges -> dense white cloud cores (~35-42% realistic global cloud cover!)
+        const t = Math.max(0, Math.min(1, (val - 0.47) / 0.24));
+        const alpha = (t * t * (3 - 2 * t)) * polarFade;
+        const aByte = Math.round(alpha * 235);
+        if (aByte > 20) nonZero++;
         const idx = (y * W + x) * 4;
-        data[idx] = 248;
-        data[idx + 1] = 251;
+        data[idx] = 250;
+        data[idx + 1] = 252;
         data[idx + 2] = 255;
-        data[idx + 3] = Math.round(alpha * 220);
+        data[idx + 3] = aByte;
       }
     }
-    ctx.putImageData(img, 0, 0);
-    cachedCloudDataUrl = cv.toDataURL("image/png");
-    return cachedCloudDataUrl;
-  }
+    fctx.putImageData(img, 0, 0);
 
-  function buildSolarTerminatorGeoJson() {
-    // Compute astronomical subsolar point from current UTC time
-    const now = new Date();
-    const startOfYear = new Date(Date.UTC(now.getUTCFullYear(), 0, 0));
-    const dayOfYear = (now - startOfYear) / 86400000;
-    const declDeg = -23.44 * Math.cos(((2 * Math.PI) / 365.0) * (dayOfYear + 10));
-    const utcHours = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
-    let subLon = (12 - utcHours) * 15;
-    while (subLon > 180) subLon -= 360;
-    while (subLon < -180) subLon += 360;
+    // Split cleanly into West (-180..0) & East (0..180) hemispheres so MapLibre Globe renders 100% seamlessly!
+    const halfW = W / 2;
+    const westCv = document.createElement("canvas");
+    westCv.width = halfW; westCv.height = H;
+    westCv.getContext("2d").drawImage(fullCv, 0, 0, halfW, H, 0, 0, halfW, H);
 
-    const RAD = Math.PI / 180;
-    const DEG = 180 / Math.PI;
-    const antiLat = -declDeg * RAD;
-    let antiLon = subLon + 180;
-    if (antiLon > 180) antiLon -= 360;
-    const antiLonR = antiLon * RAD;
+    const eastCv = document.createElement("canvas");
+    eastCv.width = halfW; eastCv.height = H;
+    eastCv.getContext("2d").drawImage(fullCv, halfW, 0, halfW, H, 0, 0, halfW, H);
 
-    // Spherical circle of angular radius `angDeg` centered on antisolar point (night hemisphere)
-    const makeNightRing = (angDeg) => {
-      const d = angDeg * RAD;
-      const sinD = Math.sin(d), cosD = Math.cos(d);
-      const sinA = Math.sin(antiLat), cosA = Math.cos(antiLat);
-      const coords = [];
-      for (let b = 0; b <= 360; b += 6) {
-        const br = b * RAD;
-        const lat = Math.asin(Math.max(-1, Math.min(1, sinA * cosD + cosA * sinD * Math.cos(br))));
-        const lon = antiLonR + Math.atan2(Math.sin(br) * sinD * cosA, cosD - sinA * Math.sin(lat));
-        let lonD = lon * DEG;
-        while (lonD > 180) lonD -= 360;
-        while (lonD < -180) lonD += 360;
-        coords.push([Number(lonD.toFixed(3)), Number((lat * DEG).toFixed(3))]);
-      }
-      return coords;
+    cachedCloudHemispheres = {
+      westUrl: westCv.toDataURL("image/png"),
+      eastUrl: eastCv.toDataURL("image/png"),
+      coveragePct: Math.round((nonZero / (W * H)) * 100)
     };
-
-    return {
-      type: "FeatureCollection",
-      features: [
-        {
-          type: "Feature",
-          properties: { zone: "penumbra" },
-          geometry: { type: "Polygon", coordinates: [makeNightRing(92)] }
-        },
-        {
-          type: "Feature",
-          properties: { zone: "umbra" },
-          geometry: { type: "Polygon", coordinates: [makeNightRing(78)] }
-        }
-      ]
-    };
+    window.__cloudCoveragePct = cachedCloudHemispheres.coveragePct;
+    return cachedCloudHemispheres;
   }
 
   function syncGeoColorLayer(map) {
@@ -5669,10 +5643,10 @@
 
     if (!geoColorEnabled) {
       // Teardown penuh source & layer agar 0 MB VRAM saat dimatikan
-      for (const lid of [TERMINATOR_UMBRA_ID, TERMINATOR_PENUMBRA_ID, CLOUD_LAYER_ID, GEOCOLOR_LAYER_ID]) {
+      for (const lid of [CLOUD_EAST_LYR, CLOUD_WEST_LYR, GEOCOLOR_LAYER_ID]) {
         if (map.getLayer(lid)) map.removeLayer(lid);
       }
-      for (const sid of [TERMINATOR_SOURCE_ID, CLOUD_SOURCE_ID, GEOCOLOR_SOURCE_ID]) {
+      for (const sid of [CLOUD_EAST_SRC, CLOUD_WEST_SRC, GEOCOLOR_SOURCE_ID]) {
         if (map.getSource(sid)) map.removeSource(sid);
       }
       return;
@@ -5733,108 +5707,60 @@
       );
     }
 
-    // 2) Semi-transparent Atmospheric Cloud Layer above satellite basemap
-    if (!map.getSource(CLOUD_SOURCE_ID)) {
-      map.addSource(CLOUD_SOURCE_ID, {
-        type: "image",
-        url: getProceduralCloudDataUrl(),
-        coordinates: [
-          [-180, 85],
-          [180, 85],
-          [180, -85],
-          [-180, -85]
-        ]
-      });
-    }
-    if (!map.getLayer(CLOUD_LAYER_ID)) {
-      map.addLayer(
-        {
-          id: CLOUD_LAYER_ID,
-          type: "raster",
-          source: CLOUD_SOURCE_ID,
-          minzoom: 0,
-          maxzoom: 5.8,
-          paint: {
-            "raster-opacity": [
-              "interpolate",
-              ["linear"],
-              ["zoom"],
-              0, currentMode === "dark" ? 0.46 : 0.50,
-              3.8, currentMode === "dark" ? 0.36 : 0.40,
-              5.2, 0.0
-            ],
-            "raster-fade-duration": 0
-          }
-        },
-        beforeId
-      );
-    } else {
-      map.setPaintProperty(CLOUD_LAYER_ID, "raster-opacity", [
-        "interpolate",
-        ["linear"],
-        ["zoom"],
-        0, currentMode === "dark" ? 0.46 : 0.50,
-        3.8, currentMode === "dark" ? 0.36 : 0.40,
-        5.2, 0.0
-      ]);
-    }
+    // 2) Dual-Hemisphere Swirling Earth Cloud Layer (100% seamless on MapLibre v5 Globe!)
+    const clouds = getProceduralCloudHemispheres();
+    const cloudOpacityExpr = [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      0, currentMode === "dark" ? 0.56 : 0.62,
+      3.8, currentMode === "dark" ? 0.44 : 0.48,
+      5.2, 0.0
+    ];
 
-    // 3) Solar Terminator (natural day-night twilight shading in Dark Mode)
-    if (!map.getSource(TERMINATOR_SOURCE_ID)) {
-      map.addSource(TERMINATOR_SOURCE_ID, {
-        type: "geojson",
-        data: buildSolarTerminatorGeoJson()
+    if (!map.getSource(CLOUD_WEST_SRC)) {
+      map.addSource(CLOUD_WEST_SRC, {
+        type: "image",
+        url: clouds.westUrl,
+        coordinates: [[-180, 82], [0, 82], [0, -82], [-180, -82]]
       });
     }
-    const penOp = currentMode === "dark" ? 0.22 : 0.0;
-    const umbOp = currentMode === "dark" ? 0.34 : 0.0;
-    if (!map.getLayer(TERMINATOR_PENUMBRA_ID)) {
-      map.addLayer(
-        {
-          id: TERMINATOR_PENUMBRA_ID,
-          type: "fill",
-          source: TERMINATOR_SOURCE_ID,
-          filter: ["==", ["get", "zone"], "penumbra"],
-          minzoom: 0,
-          maxzoom: 5.8,
-          paint: {
-            "fill-color": "#000814",
-            "fill-antialias": true,
-            "fill-opacity": ["interpolate", ["linear"], ["zoom"], 0, penOp, 4.2, penOp * 0.7, 5.4, 0]
-          }
-        },
-        beforeId
-      );
-    } else {
-      map.setPaintProperty(
-        TERMINATOR_PENUMBRA_ID,
-        "fill-opacity",
-        ["interpolate", ["linear"], ["zoom"], 0, penOp, 4.2, penOp * 0.7, 5.4, 0]
-      );
+    if (!map.getSource(CLOUD_EAST_SRC)) {
+      map.addSource(CLOUD_EAST_SRC, {
+        type: "image",
+        url: clouds.eastUrl,
+        coordinates: [[0, 82], [180, 82], [180, -82], [0, -82]]
+      });
     }
-    if (!map.getLayer(TERMINATOR_UMBRA_ID)) {
+    if (!map.getLayer(CLOUD_WEST_LYR)) {
       map.addLayer(
         {
-          id: TERMINATOR_UMBRA_ID,
-          type: "fill",
-          source: TERMINATOR_SOURCE_ID,
-          filter: ["==", ["get", "zone"], "umbra"],
+          id: CLOUD_WEST_LYR,
+          type: "raster",
+          source: CLOUD_WEST_SRC,
           minzoom: 0,
           maxzoom: 5.8,
-          paint: {
-            "fill-color": "#000510",
-            "fill-antialias": true,
-            "fill-opacity": ["interpolate", ["linear"], ["zoom"], 0, umbOp, 4.2, umbOp * 0.7, 5.4, 0]
-          }
+          paint: { "raster-opacity": cloudOpacityExpr, "raster-fade-duration": 0 }
         },
         beforeId
       );
     } else {
-      map.setPaintProperty(
-        TERMINATOR_UMBRA_ID,
-        "fill-opacity",
-        ["interpolate", ["linear"], ["zoom"], 0, umbOp, 4.2, umbOp * 0.7, 5.4, 0]
+      map.setPaintProperty(CLOUD_WEST_LYR, "raster-opacity", cloudOpacityExpr);
+    }
+    if (!map.getLayer(CLOUD_EAST_LYR)) {
+      map.addLayer(
+        {
+          id: CLOUD_EAST_LYR,
+          type: "raster",
+          source: CLOUD_EAST_SRC,
+          minzoom: 0,
+          maxzoom: 5.8,
+          paint: { "raster-opacity": cloudOpacityExpr, "raster-fade-duration": 0 }
+        },
+        beforeId
       );
+    } else {
+      map.setPaintProperty(CLOUD_EAST_LYR, "raster-opacity", cloudOpacityExpr);
     }
   }
 
@@ -6127,12 +6053,12 @@
         }
       : {
           "sky-color": ["interpolate", ["linear"], ["zoom"], 0, "rgba(220, 232, 247, 0.0)", 5.5, "rgba(220, 232, 247, 0.0)", 7, "#DCE8F7"],
-          "horizon-color": "#FFFFFF",
-          "fog-color": "#EAF2FB",
-          "sky-horizon-blend": 0.7,
-          "horizon-fog-blend": 0.75,
-          "fog-ground-blend": 0.5,
-          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.75, 5, 0.4, 7, 0]
+          "horizon-color": ["interpolate", ["linear"], ["zoom"], 0, "#4A9FF5", 4.5, "#8AC4F8", 7, "#FFFFFF"],
+          "fog-color": "#DCEBFB",
+          "sky-horizon-blend": 0.65,
+          "horizon-fog-blend": 0.72,
+          "fog-ground-blend": 0.45,
+          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.85, 5, 0.45, 7, 0]
         };
 
     const addNoMaritimeFilter = (layer) => {
