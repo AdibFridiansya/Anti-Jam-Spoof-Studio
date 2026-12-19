@@ -4483,6 +4483,50 @@
       return sim.gnssSolution;
     },
 
+    getTimelineSnapshot() {
+      const tl = sim.timeline || [];
+      const maxPts = 400;
+      const poses = [];
+      if (tl.length > 0) {
+        if (tl.length <= maxPts) {
+          for (let i = 0; i < tl.length; i++) {
+            const s = tl[i];
+            poses.push({
+              t: Number(s.t) || 0,
+              lat: Number(s.lat) || 0,
+              lon: Number(s.lon) || 0,
+              altMsl: Number.isFinite(s.altMsl) ? s.altMsl : (Number(s.altAgl) || 0),
+              roll: Number(s.roll) || 0,
+              pitch: Number(s.pitch) || 0,
+              yaw: Number(s.yaw) || 0
+            });
+          }
+        } else {
+          const step = (tl.length - 1) / (maxPts - 1);
+          for (let i = 0; i < maxPts; i++) {
+            const idx = i === maxPts - 1 ? tl.length - 1 : Math.round(i * step);
+            const s = tl[idx];
+            poses.push({
+              t: Number(s.t) || 0,
+              lat: Number(s.lat) || 0,
+              lon: Number(s.lon) || 0,
+              altMsl: Number.isFinite(s.altMsl) ? s.altMsl : (Number(s.altAgl) || 0),
+              roll: Number(s.roll) || 0,
+              pitch: Number(s.pitch) || 0,
+              yaw: Number(s.yaw) || 0
+            });
+          }
+        }
+      }
+      return {
+        poses,
+        totalDuration: sim.totalDuration || 0,
+        elapsed: sim.elapsed || 0,
+        status: sim.status,
+        sourceLabel: sim.sourceLabel || "Active Mission"
+      };
+    },
+
     getState() {
       return {
         status: sim.status,

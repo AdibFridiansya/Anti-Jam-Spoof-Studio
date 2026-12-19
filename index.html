@@ -1845,6 +1845,312 @@
     transform: scale(1);
   }
 
+  /* =====================================================================
+     EKF & GNSS TELEMETRY GRAPHS — Warm Cream-Orange Liquid Glass Window
+     (2 explicit groups: EKF Group & GNSS Group, each Map + vN, vE, vD, H)
+     ===================================================================== */
+  #ekf-graph-window {
+    display: none;
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(1040px, calc(100vw - 96px));
+    height: min(650px, calc(100vh - 96px));
+    min-width: 520px;
+    min-height: 360px;
+    z-index: 10020;
+    flex-direction: column;
+    border-radius: 22px;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 80% at 88% 4%, rgba(252, 198, 160, 0.34) 0%, rgba(255, 253, 251, 0) 56%),
+      linear-gradient(162deg, rgba(255, 253, 251, 0.96) 0%, rgba(250, 243, 232, 0.95) 54%, rgba(253, 248, 241, 0.96) 100%);
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow:
+      0 28px 64px rgba(24, 16, 12, 0.28),
+      0 6px 18px rgba(24, 16, 12, 0.12),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+    color: #1C1917;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  #ekf-graph-window.visible {
+    display: flex;
+    animation: mpGlassPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #ekf-graph-window.maximized {
+    left: 16px !important;
+    top: 16px !important;
+    transform: none !important;
+    width: calc(100vw - 32px) !important;
+    height: calc(100vh - 32px) !important;
+  }
+  .ekf-win-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(232, 213, 196, 0.72);
+    cursor: grab;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  .ekf-win-header:active {
+    cursor: grabbing;
+  }
+  .ekf-win-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ekf-win-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #1C1917;
+    white-space: nowrap;
+  }
+  .ekf-source-pill {
+    font-size: 10px;
+    font-weight: 600;
+    color: #B45309;
+    background: rgba(251, 224, 200, 0.62);
+    border: 1px solid rgba(241, 106, 54, 0.24);
+    border-radius: 999px;
+    padding: 2px 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 240px;
+  }
+  .ekf-win-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .ekf-seg-group {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgba(241, 232, 222, 0.85);
+    border: 1px solid rgba(226, 208, 192, 0.78);
+  }
+  .ekf-seg-btn {
+    border: none;
+    background: transparent;
+    color: #78716C;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+  }
+  .ekf-seg-btn.active {
+    background: linear-gradient(180deg, #F47A45 0%, #E05824 100%);
+    color: #FFFFFF;
+    box-shadow: 0 2px 6px rgba(224, 88, 36, 0.30);
+  }
+  .ekf-chip-btn {
+    border: 1px solid rgba(226, 208, 192, 0.9);
+    background: rgba(255, 255, 255, 0.82);
+    color: #57534E;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+  }
+  .ekf-chip-btn.active {
+    color: #0369A1;
+    border-color: rgba(2, 132, 199, 0.42);
+    background: rgba(224, 242, 254, 0.85);
+  }
+  .ekf-chip-btn:hover {
+    background: #FFFFFF;
+    color: #1C1917;
+  }
+  .ekf-stats-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 7px 16px;
+    background: rgba(255, 251, 246, 0.72);
+    border-bottom: 1px solid rgba(232, 213, 196, 0.56);
+    flex-shrink: 0;
+  }
+  .ekf-kpi {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #1C1917;
+  }
+  .ekf-kpi em {
+    font-style: normal;
+    font-size: 9.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #78716C;
+  }
+  .ekf-win-body {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px 14px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .ekf-group-section {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ekf-group-section.active {
+    display: flex;
+  }
+  .ekf-group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+  .ekf-group-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #57534E;
+  }
+  .ekf-group-swatch {
+    width: 10px;
+    height: 3px;
+    border-radius: 99px;
+    display: inline-block;
+  }
+  .ekf-group-swatch.ekf { background: #F16A36; }
+  .ekf-group-swatch.gnss { background: #0284C7; }
+  .ekf-group-legend {
+    font-size: 10px;
+    font-weight: 500;
+    color: #78716C;
+  }
+  .ekf-charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ekf-chart-card {
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(232, 213, 196, 0.72);
+    border-radius: 14px;
+    padding: 8px 10px 6px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    box-shadow: 0 2px 8px rgba(42, 28, 18, 0.04);
+  }
+  .ekf-chart-card.map-card {
+    grid-column: 1 / -1;
+  }
+  .ekf-chart-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #1C1917;
+  }
+  .ekf-chart-label span {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: #78716C;
+  }
+  .ekf-chart-canvas {
+    width: 100%;
+    height: 128px;
+    display: block;
+    cursor: crosshair;
+  }
+  .ekf-chart-card.map-card .ekf-chart-canvas {
+    height: 196px;
+  }
+  #ekf-graph-window.single-group .ekf-chart-card.map-card .ekf-chart-canvas {
+    height: 240px;
+  }
+  #ekf-graph-window.single-group .ekf-chart-canvas {
+    height: 148px;
+  }
+  .ekf-win-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 16px;
+    border-top: 1px solid rgba(232, 213, 196, 0.65);
+    background: rgba(255, 252, 248, 0.84);
+    font-size: 10.5px;
+    color: #57534E;
+    flex-shrink: 0;
+  }
+  #ekf-hover-readout {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ekf-tag {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(241, 106, 54, 0.14);
+    color: #C2410C;
+    font-weight: 700;
+    font-size: 9.5px;
+  }
+  .gnss-tag {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(2, 132, 199, 0.13);
+    color: #0369A1;
+    font-weight: 700;
+    font-size: 9.5px;
+  }
+  #ekf-win-resizer {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+    border-right: 2px solid rgba(120, 113, 108, 0.45);
+    border-bottom: 2px solid rgba(120, 113, 108, 0.45);
+    border-bottom-right-radius: 4px;
+  }
+  @media (max-width: 720px) {
+    .ekf-charts-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
   /* Left-edge drag-to-resize handle (1:1 match with #mp-resize-sidebar!) */
   #home-resize-sidebar {
     display: none;
@@ -3119,6 +3425,104 @@
 <div id="sat-detail-card"></div>
 <div id="sat-hover-card" aria-hidden="true"></div>
 
+<!-- Floating Liquid Glass EKF & GNSS Telemetry Graph Window (default hidden) -->
+<section id="ekf-graph-window" aria-label="EKF and GNSS Telemetry Graphs" aria-hidden="true">
+  <header class="ekf-win-header" id="ekf-win-drag" title="Drag to move window">
+    <div class="ekf-win-brand">
+      <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+      <span class="mp-brand-dot"></span>
+      <span class="ekf-win-title" id="ekf-win-title-text">EKF &amp; GNSS Telemetry Graphs</span>
+      <span class="ekf-source-pill" id="ekf-source-label">C++ ExtendedKF</span>
+    </div>
+    <div class="ekf-win-controls">
+      <div class="ekf-seg-group" role="group" aria-label="EKF Data Source">
+        <button class="ekf-seg-btn active" type="button" data-ekf-source="mission">Active Mission</button>
+        <button class="ekf-seg-btn" type="button" data-ekf-source="dataset">PX4 Dataset</button>
+      </div>
+      <button class="ekf-chip-btn active" id="ekf-overlay-btn" type="button" title="Overlay EKF &amp; GNSS curves on each chart">Overlay</button>
+      <button class="ekf-chip-btn" id="ekf-refresh-btn" type="button" title="Re-run C++ ExtendedKF">Run</button>
+      <button class="home-hdr-btn" id="ekf-win-max" type="button" title="Toggle maximize" aria-label="Maximize graphs">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+      </button>
+      <button class="home-hdr-btn" id="ekf-win-close" type="button" title="Close graphs" aria-label="Close graphs">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="ekf-stats-strip" id="ekf-stats-strip">
+    <span class="ekf-kpi"><em>Engine</em>C++ ExtendedKF (15-State ESKF)</span>
+  </div>
+
+  <div class="ekf-win-body">
+    <!-- GROUP 1: EKF (15-State Extended Kalman Filter) -->
+    <div class="ekf-group-section" id="ekf-group-section">
+      <div class="ekf-group-head">
+        <span class="ekf-group-title"><span class="ekf-group-swatch ekf"></span>EKF Group &mdash; 15-State Extended Kalman Filter</span>
+        <span class="ekf-group-legend">Closed-loop ESKF fused estimate (core/ExtendedKF.cpp)</span>
+      </div>
+      <div class="ekf-charts-grid">
+        <div class="ekf-chart-card map-card">
+          <div class="ekf-chart-label">EKF Trajectory Map<span>Local East &ndash; North (m) &middot; Origin Lat/Lon</span></div>
+          <canvas class="ekf-chart-canvas" data-chart-group="ekf" data-chart-kind="map"></canvas>
+        </div>
+        <div class="ekf-chart-card">
+          <div class="ekf-chart-label">EKF Velocity vN<span>North (m/s)</span></div>
+          <canvas class="ekf-chart-canvas" data-chart-group="ekf" data-chart-kind="vN"></canvas>
+        </div>
+        <div class="ekf-chart-card">
+          <div class="ekf-chart-label">EKF Velocity vE<span>East (m/s)</span></div>
+          <canvas class="ekf-chart-canvas" data-chart-group="ekf" data-chart-kind="vE"></canvas>
+        </div>
+        <div class="ekf-chart-card">
+          <div class="ekf-chart-label">EKF Velocity vD<span>Down (m/s)</span></div>
+          <canvas class="ekf-chart-canvas" data-chart-group="ekf" data-chart-kind="vD"></canvas>
+        </div>
+        <div class="ekf-chart-card">
+          <div class="ekf-chart-label">EKF Height<span>Altitude (m)</span></div>
+          <canvas class="ekf-chart-canvas" data-chart-group="ekf" data-chart-kind="height"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- GROUP 2: GNSS (Raw GNSS Receiver Measurements) -->
+    <div class="ekf-group-section" id="gnss-group-section">
+      <div class="ekf-group-head">
+        <span class="ekf-group-title"><span class="ekf-group-swatch gnss"></span>GNSS Group &mdash; Raw Receiver Measurements</span>
+        <span class="ekf-group-legend">Input observations feeding ESKF correction</span>
+      </div>
+      <div class="ekf-charts-grid">
+        <div class="ekf-chart-card map-card">
+          <div class="ekf-chart-label">GNSS Trajectory Map<span>Local East &ndash; North (m) &middot; Origin Lat/Lon</span></div>
+          <canvas class="ekf-chart-canvas" data-chart-group="gnss" data-chart-kind="map"></canvas>
+        </div>
+        <div class="ekf-chart-card">
+          <div class="ekf-chart-label">GNSS Velocity vN<span>North (m/s)</span></div>
+          <canvas class="ekf-chart-canvas" data-chart-group="gnss" data-chart-kind="vN"></canvas>
+        </div>
+        <div class="ekf-chart-card">
+          <div class="ekf-chart-label">GNSS Velocity vE<span>East (m/s)</span></div>
+          <canvas class="ekf-chart-canvas" data-chart-group="gnss" data-chart-kind="vE"></canvas>
+        </div>
+        <div class="ekf-chart-card">
+          <div class="ekf-chart-label">GNSS Velocity vD<span>Down (m/s)</span></div>
+          <canvas class="ekf-chart-canvas" data-chart-group="gnss" data-chart-kind="vD"></canvas>
+        </div>
+        <div class="ekf-chart-card">
+          <div class="ekf-chart-label">GNSS Height<span>Altitude (m)</span></div>
+          <canvas class="ekf-chart-canvas" data-chart-group="gnss" data-chart-kind="height"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="ekf-win-footer">
+    <div id="ekf-hover-readout">Hover any chart to inspect values &middot; Click time-series in Active Mission to seek</div>
+    <span>Drag header to move &middot; Corner to resize</span>
+  </footer>
+  <div id="ekf-win-resizer" title="Drag to resize"></div>
+</section>
+
 <!-- Home 3D iPhone Liquid Glass "Panel" Switcher (bottom-right of 3D viewport) -->
 <div id="home-panel-wrap">
   <div id="home-panel-menu" role="menu" aria-label="Home 3D Panels">
@@ -3145,6 +3549,24 @@
       <div>
         <div class="mp-pm-label">Mission Playback</div>
         <div class="mp-pm-sub">Start/Stop &amp; timeline slider</div>
+      </div>
+      <span class="mp-pm-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      </span>
+    </button>
+    <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="ekf">
+      <div>
+        <div class="mp-pm-label">EKF Graphs</div>
+        <div class="mp-pm-sub">15-State ESKF Map, vN, vE, vD, H</div>
+      </div>
+      <span class="mp-pm-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      </span>
+    </button>
+    <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="gnssGraph">
+      <div>
+        <div class="mp-pm-label">GNSS Graphs</div>
+        <div class="mp-pm-sub">Raw GNSS Map, vN, vE, vD, H</div>
       </div>
       <span class="mp-pm-check" aria-hidden="true">
         <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
@@ -3753,6 +4175,7 @@
 <script src="./assets/live_layers.js"></script>
 <script src="./assets/mission_planner.js"></script>
 <script src="./assets/drone_3d.js"></script>
+<script src="./assets/ekf_charts.js"></script>
 <script>
 (() => {
   document.body.classList.add("intro-active");
@@ -5304,7 +5727,9 @@
     const homePanelState = {
       gnss: false,
       signal: false,
-      playback: false
+      playback: false,
+      ekf: false,
+      gnssGraph: false
     };
     const HOME_SIDEBAR_KEYS = ["gnss", "signal"];
     let homePanelFloating = false;
@@ -5365,8 +5790,16 @@
           window.__drone3d.triggerGnssEval();
         }
       }
+      if (window.__ekfCharts && typeof window.__ekfCharts.syncVisibility === "function") {
+        window.__ekfCharts.syncVisibility(homePanelState.ekf, homePanelState.gnssGraph);
+      }
       scheduleHomeMapResize();
     }
+    window.__closeEkfGraphs = () => {
+      homePanelState.ekf = false;
+      homePanelState.gnssGraph = false;
+      syncHomePanelUi();
+    };
 
     function setHomePanelDocked() {
       homePanelFloating = false;
