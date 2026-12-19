@@ -5596,14 +5596,14 @@ def build_map_html() -> str:
       return;
     }}
 
-    // Dark Mode: deep obsidian orbital space backdrop (Gemini_Generated_Image_Dark.jpeg)
+    // Dark Mode: deep obsidian orbital space backdrop (#050814)
     const spaceGrad = starCtx.createRadialGradient(
       starW * 0.5, starH * 0.52, Math.min(starW, starH) * 0.12,
       starW * 0.5, starH * 0.52, Math.max(starW, starH) * 0.78
     );
-    spaceGrad.addColorStop(0, "#141923");
-    spaceGrad.addColorStop(0.55, "#0D1118");
-    spaceGrad.addColorStop(1, "#06080C");
+    spaceGrad.addColorStop(0, "#0C1324");
+    spaceGrad.addColorStop(0.55, "#070C1A");
+    spaceGrad.addColorStop(1, "#050814");
     starCtx.fillStyle = spaceGrad;
     starCtx.fillRect(0, 0, starW, starH);
 
@@ -5714,29 +5714,21 @@ def build_map_html() -> str:
 
   const GEOCOLOR_SOURCE_ID = "geocolor-earth";
   const GEOCOLOR_LAYER_ID = "geocolor-earth-layer";
-  const NASA_GIBS_SOURCE_ID = "nasa-gibs-viirs-src";
-  const NASA_GIBS_LAYER_ID = "nasa-gibs-viirs-layer";
+  const CLOUD_SOURCE_ID = "earth-clouds-src";
+  const CLOUD_LAYER_ID = "earth-clouds-layer";
+  const CLOUD_ASSET_URL = "./assets/clouds_transparent.png";
   const GEOCOLOR_TILE_URL =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}";
-
-  function getNasaGibsTileUrl() {{
-    // Tanggal H-2 UTC agar citra satelit harian NASA VIIRS NOAA-20 TrueColor (Bumi + awan asli) 100% lengkap
-    const d = new Date(Date.now() - 2 * 86400000);
-    const yyyy = d.getUTCFullYear();
-    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
-    const dd = String(d.getUTCDate()).padStart(2, "0");
-    return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${{yyyy}}-${{mm}}-${{dd}}/GoogleMapsCompatible_Level9/{{z}}/{{y}}/{{x}}.jpg`;
-  }}
 
   function syncGeoColorLayer(map) {{
     if (!map) return;
 
     if (!geoColorEnabled) {{
       // Teardown penuh source & layer agar 0 MB VRAM saat dimatikan
-      for (const lid of [NASA_GIBS_LAYER_ID, GEOCOLOR_LAYER_ID]) {{
+      for (const lid of [CLOUD_LAYER_ID, GEOCOLOR_LAYER_ID]) {{
         if (map.getLayer(lid)) map.removeLayer(lid);
       }}
-      for (const sid of [NASA_GIBS_SOURCE_ID, GEOCOLOR_SOURCE_ID]) {{
+      for (const sid of [CLOUD_SOURCE_ID, GEOCOLOR_SOURCE_ID]) {{
         if (map.getSource(sid)) map.removeSource(sid);
       }}
       return;
@@ -5748,23 +5740,12 @@ def build_map_html() -> str:
         tiles: [GEOCOLOR_TILE_URL],
         tileSize: 256,
         minzoom: 0,
-        maxzoom: 5, // Base seamless Earth imagery (menutup celah swath kutub, < 4 MB VRAM)
+        maxzoom: 5, // Hanya muat tile kasar skala luar angkasa (z 0..5 = < 4 MB VRAM!)
         attribution: "Esri / NASA Earth"
       }});
     }}
 
-    if (!map.getSource(NASA_GIBS_SOURCE_ID)) {{
-      map.addSource(NASA_GIBS_SOURCE_ID, {{
-        type: "raster",
-        tiles: [getNasaGibsTileUrl()],
-        tileSize: 256,
-        minzoom: 0,
-        maxzoom: 5, // NASA GIBS VIIRS NOAA-20 TrueColor harian (awan satelit tajam & lautan biru jernih!)
-        attribution: "NASA GIBS VIIRS"
-      }});
-    }}
-
-    // Pastikan GeoColor & Awan NASA berada tepat di BAWAH batas negara, label, garis orbit & ikon satelit GNSS!
+    // Sisipkan tepat di BAWAH batas negara, label peta, & satelit GNSS (orbit/ikon tetap di atas!)
     const layers = map.getStyle()?.layers || [];
     let beforeId = undefined;
     for (const l of layers) {{
@@ -5794,6 +5775,7 @@ def build_map_html() -> str:
             ],
             "raster-contrast": 0.15,
             "raster-saturation": 0.10,
+            "raster-brightness-min": 0.05,
             "raster-brightness-max": currentMode === "dark" ? 0.92 : 1.0
           }}
         }},
@@ -5802,6 +5784,7 @@ def build_map_html() -> str:
     }} else {{
       map.setPaintProperty(GEOCOLOR_LAYER_ID, "raster-contrast", 0.15);
       map.setPaintProperty(GEOCOLOR_LAYER_ID, "raster-saturation", 0.10);
+      map.setPaintProperty(GEOCOLOR_LAYER_ID, "raster-brightness-min", 0.05);
       map.setPaintProperty(
         GEOCOLOR_LAYER_ID,
         "raster-brightness-max",
@@ -5809,38 +5792,41 @@ def build_map_html() -> str:
       );
     }}
 
-    // Layer Citra Satelit Harian NASA GIBS VIIRS TrueColor (formasi awan fotorealistis tanpa milky haze!)
-    if (!map.getLayer(NASA_GIBS_LAYER_ID)) {{
+    // Layer Awan Tipis & Tajam (Wispy Satellite Clouds: PNG transparan 100% bening di area non-awan)
+    if (!map.getSource(CLOUD_SOURCE_ID)) {{
+      map.addSource(CLOUD_SOURCE_ID, {{
+        type: "image",
+        url: CLOUD_ASSET_URL,
+        coordinates: [[-180, 85], [180, 85], [180, -85], [-180, -85]]
+      }});
+    }}
+    const cloudOpacityExpr = [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      0, 0.30,
+      4.0, 0.24,
+      5.2, 0.0
+    ];
+    if (!map.getLayer(CLOUD_LAYER_ID)) {{
       map.addLayer(
         {{
-          id: NASA_GIBS_LAYER_ID,
+          id: CLOUD_LAYER_ID,
           type: "raster",
-          source: NASA_GIBS_SOURCE_ID,
+          source: CLOUD_SOURCE_ID,
           minzoom: 0,
-          maxzoom: 6.2,
+          maxzoom: 5.8,
           paint: {{
-            "raster-opacity": [
-              "interpolate",
-              ["linear"],
-              ["zoom"],
-              0, 0.94,
-              4.0, 0.90,
-              5.0, 0.44,
-              5.8, 0.0
-            ],
-            "raster-contrast": 0.16,
-            "raster-saturation": 0.12,
-            "raster-brightness-max": currentMode === "dark" ? 0.93 : 1.0
+            "raster-opacity": cloudOpacityExpr,
+            "raster-contrast": 0.25,
+            "raster-fade-duration": 0
           }}
         }},
         beforeId
       );
     }} else {{
-      map.setPaintProperty(
-        NASA_GIBS_LAYER_ID,
-        "raster-brightness-max",
-        currentMode === "dark" ? 0.93 : 1.0
-      );
+      map.setPaintProperty(CLOUD_LAYER_ID, "raster-opacity", cloudOpacityExpr);
+      map.setPaintProperty(CLOUD_LAYER_ID, "raster-contrast", 0.25);
     }}
   }}
 
@@ -6120,25 +6106,25 @@ def build_map_html() -> str:
       intensity: isDark ? 0.55 : 0.42,
       position: [1.35, 315, 42]
     }};
-    // Atmosfer realistis MapLibre v5 sky & atmosphere-blend (Dark: biru-sian lembut; Light: halo daylight bersih)
+    // Atmosfer realistis MapLibre v5 sky & atmosphere-blend (Dark: #1E4B85 biru-sian; Light: #DCE8F7 -> #FFFFFF)
     style.sky = isDark
       ? {{
-          "sky-color": "rgba(0, 0, 0, 0)",
-          "horizon-color": ["interpolate", ["linear"], ["zoom"], 0, "#2B7DE9", 4.5, "#1E4B85", 7, "rgba(10, 25, 47, 0.0)"],
+          "sky-color": "rgba(5, 8, 20, 0.0)",
+          "horizon-color": "#1E4B85",
           "fog-color": "#0A192F",
           "sky-horizon-blend": 0.5,
-          "horizon-fog-blend": 0.65,
-          "fog-ground-blend": 0.42,
+          "horizon-fog-blend": 0.6,
+          "fog-ground-blend": 0.4,
           "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.85, 5, 0.5, 7, 0]
         }}
       : {{
           "sky-color": ["interpolate", ["linear"], ["zoom"], 0, "rgba(220, 232, 247, 0.0)", 5.5, "rgba(220, 232, 247, 0.0)", 7, "#DCE8F7"],
-          "horizon-color": ["interpolate", ["linear"], ["zoom"], 0, "#4A9FF5", 4.5, "#8AC4F8", 7, "#FFFFFF"],
-          "fog-color": "#DCEBFB",
-          "sky-horizon-blend": 0.65,
-          "horizon-fog-blend": 0.72,
+          "horizon-color": "#FFFFFF",
+          "fog-color": "#DCE8F7",
+          "sky-horizon-blend": 0.7,
+          "horizon-fog-blend": 0.7,
           "fog-ground-blend": 0.45,
-          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.85, 5, 0.45, 7, 0]
+          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.75, 5, 0.4, 7, 0]
         }};
 
     const addNoMaritimeFilter = (layer) => {{
@@ -6329,7 +6315,7 @@ def build_map_html() -> str:
 
         if (macroPlaceIds.has(id)) {{
           // Paksa label English-only (hapus bug teks Arab terputus / bilingual) & kurangi kepadatan orbital
-          lay["text-field"] = ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]];
+          lay["text-field"] = ["coalesce", ["get", "name:en"], ["get", "name"]];
           lay["text-allow-overlap"] = false;
           lay["text-ignore-placement"] = false;
           lay["text-padding"] = id.includes("country") || id.includes("continent") ? 18 : 12;
@@ -6351,7 +6337,7 @@ def build_map_html() -> str:
         }}
         // Paksa English-only juga untuk semua label symbol lainnya (water_name, poi, road, dll.)
         if (lay["text-field"] && !id.includes("shield") && !id.includes("ref")) {{
-          lay["text-field"] = ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]];
+          lay["text-field"] = ["coalesce", ["get", "name:en"], ["get", "name"]];
         }}
 
         // Default / Idle Home: nama jalan dan nama bangunan/tempat tampil LENGKAP & JELAS di atas gedung 3D.
