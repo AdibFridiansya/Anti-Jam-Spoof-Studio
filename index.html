@@ -5418,6 +5418,8 @@
       dayGrad.addColorStop(1, "#E8EDF5");
       starCtx.fillStyle = dayGrad;
       starCtx.fillRect(0, 0, starW, starH);
+      const mapWrapDay = document.getElementById("pymaplibregl");
+      if (mapWrapDay && mapWrapDay.style.filter !== "none") mapWrapDay.style.filter = "none";
       return;
     }
 
@@ -5494,12 +5496,16 @@
       }
     }
 
-    // Bayangan lembut menempel persis pada siluet 3D Bola Bumi (tidak pernah meleset saat pitch/zoom)
+    // Atmosfer & bayangan tepi 3D Bola Bumi:
+    // - Dark Mode : pendaran atmosfer biru-sian lembut ke ruang angkasa (menyatu dengan MapLibre sky)
+    // - Light Mode: HAPUS drop-shadow gelap agar tidak terlihat seperti stiker tempelan!
     const mapWrap = document.getElementById("pymaplibregl");
     if (mapWrap) {
-      if (zoom < 4.2) {
-        const sAlpha = (zoom > 3.2 ? Math.max(0, 1 - (zoom - 3.2)) : 1) * 0.65;
-        mapWrap.style.filter = `drop-shadow(0 0 22px rgba(10, 12, 22, ${sAlpha.toFixed(2)}))`;
+      if (isLightMode) {
+        if (mapWrap.style.filter !== "none") mapWrap.style.filter = "none";
+      } else if (zoom < 4.5) {
+        const sAlpha = (zoom > 3.2 ? Math.max(0, 1 - (zoom - 3.2) / 1.3) : 1) * 0.52;
+        mapWrap.style.filter = `drop-shadow(0 0 26px rgba(42, 138, 232, ${sAlpha.toFixed(2)}))`;
       } else if (mapWrap.style.filter !== "none") {
         mapWrap.style.filter = "none";
       }
@@ -5535,16 +5541,140 @@
 
   const GEOCOLOR_SOURCE_ID = "geocolor-earth";
   const GEOCOLOR_LAYER_ID = "geocolor-earth-layer";
+  const CLOUD_SOURCE_ID = "earth-clouds-src";
+  const CLOUD_LAYER_ID = "earth-clouds-layer";
+  const TERMINATOR_SOURCE_ID = "solar-terminator-src";
+  const TERMINATOR_PENUMBRA_ID = "solar-terminator-penumbra";
+  const TERMINATOR_UMBRA_ID = "solar-terminator-umbra";
   const GEOCOLOR_TILE_URL =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+
+  let cachedCloudDataUrl = null;
+  function getProceduralCloudDataUrl() {
+    if (cachedCloudDataUrl) return cachedCloudDataUrl;
+    const W = 512, H = 256;
+    const cv = document.createElement("canvas");
+    cv.width = W;
+    cv.height = H;
+    const ctx = cv.getContext("2d");
+    const img = ctx.createImageData(W, H);
+    const data = img.data;
+
+    // Fast tileable 2D value noise (periodic in longitude X for seamless 360° globe wrap!)
+    const hash = (ix, iy) => {
+      const s = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    };
+    const vNoise = (x, y, px) => {
+      const xi = Math.floor(x), yi = Math.floor(y);
+      const xf = x - xi, yf = y - yi;
+      const u = xf * xf * (3 - 2 * xf);
+      const v = yf * yf * (3 - 2 * yf);
+      const x0 = ((xi % px) + px) % px;
+      const x1 = ((xi + 1) % px + px) % px;
+      const a = hash(x0, yi), b = hash(x1, yi);
+      const c = hash(x0, yi + 1), d = hash(x1, yi + 1);
+      return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
+    };
+    const fbm = (u, v) => {
+      let sum = 0, amp = 0.52, freq = 6;
+      for (let o = 0; o < 4; o++) {
+        sum += amp * vNoise(u * freq, v * (freq * 0.5), freq);
+        freq *= 2;
+        amp *= 0.5;
+      }
+      return sum;
+    };
+
+    for (let y = 0; y < H; y++) {
+      const v = y / (H - 1);
+      const latBand = Math.sin(v * Math.PI); // taper gently near poles
+      // Realistic ITCZ & mid-latitude storm track cloud belts
+      const belt = 0.72 + 0.28 * Math.cos((v - 0.5) * Math.PI * 3.2);
+      for (let x = 0; x < W; x++) {
+        const u = x / W;
+        // Domain-warped swirling atmospheric flow
+        const wx = fbm(u + 0.13, v + 0.21) - 0.5;
+        const wy = fbm(u + 0.67, v + 0.43) - 0.5;
+        const n = fbm((u + wx * 0.11 + 1) % 1, Math.max(0, Math.min(1, v + wy * 0.09)));
+        const raw = (n * belt - 0.47) * 2.55;
+        const alpha = Math.max(0, Math.min(1, raw)) * (0.35 + 0.65 * latBand);
+        const idx = (y * W + x) * 4;
+        data[idx] = 248;
+        data[idx + 1] = 251;
+        data[idx + 2] = 255;
+        data[idx + 3] = Math.round(alpha * 220);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    cachedCloudDataUrl = cv.toDataURL("image/png");
+    return cachedCloudDataUrl;
+  }
+
+  function buildSolarTerminatorGeoJson() {
+    // Compute astronomical subsolar point from current UTC time
+    const now = new Date();
+    const startOfYear = new Date(Date.UTC(now.getUTCFullYear(), 0, 0));
+    const dayOfYear = (now - startOfYear) / 86400000;
+    const declDeg = -23.44 * Math.cos(((2 * Math.PI) / 365.0) * (dayOfYear + 10));
+    const utcHours = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
+    let subLon = (12 - utcHours) * 15;
+    while (subLon > 180) subLon -= 360;
+    while (subLon < -180) subLon += 360;
+
+    const RAD = Math.PI / 180;
+    const DEG = 180 / Math.PI;
+    const antiLat = -declDeg * RAD;
+    let antiLon = subLon + 180;
+    if (antiLon > 180) antiLon -= 360;
+    const antiLonR = antiLon * RAD;
+
+    // Spherical circle of angular radius `angDeg` centered on antisolar point (night hemisphere)
+    const makeNightRing = (angDeg) => {
+      const d = angDeg * RAD;
+      const sinD = Math.sin(d), cosD = Math.cos(d);
+      const sinA = Math.sin(antiLat), cosA = Math.cos(antiLat);
+      const coords = [];
+      for (let b = 0; b <= 360; b += 6) {
+        const br = b * RAD;
+        const lat = Math.asin(Math.max(-1, Math.min(1, sinA * cosD + cosA * sinD * Math.cos(br))));
+        const lon = antiLonR + Math.atan2(Math.sin(br) * sinD * cosA, cosD - sinA * Math.sin(lat));
+        let lonD = lon * DEG;
+        while (lonD > 180) lonD -= 360;
+        while (lonD < -180) lonD += 360;
+        coords.push([Number(lonD.toFixed(3)), Number((lat * DEG).toFixed(3))]);
+      }
+      return coords;
+    };
+
+    return {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: { zone: "penumbra" },
+          geometry: { type: "Polygon", coordinates: [makeNightRing(92)] }
+        },
+        {
+          type: "Feature",
+          properties: { zone: "umbra" },
+          geometry: { type: "Polygon", coordinates: [makeNightRing(78)] }
+        }
+      ]
+    };
+  }
 
   function syncGeoColorLayer(map) {
     if (!map) return;
 
     if (!geoColorEnabled) {
       // Teardown penuh source & layer agar 0 MB VRAM saat dimatikan
-      if (map.getLayer(GEOCOLOR_LAYER_ID)) map.removeLayer(GEOCOLOR_LAYER_ID);
-      if (map.getSource(GEOCOLOR_SOURCE_ID)) map.removeSource(GEOCOLOR_SOURCE_ID);
+      for (const lid of [TERMINATOR_UMBRA_ID, TERMINATOR_PENUMBRA_ID, CLOUD_LAYER_ID, GEOCOLOR_LAYER_ID]) {
+        if (map.getLayer(lid)) map.removeLayer(lid);
+      }
+      for (const sid of [TERMINATOR_SOURCE_ID, CLOUD_SOURCE_ID, GEOCOLOR_SOURCE_ID]) {
+        if (map.getSource(sid)) map.removeSource(sid);
+      }
       return;
     }
 
@@ -5559,46 +5689,151 @@
       });
     }
 
-    if (!map.getLayer(GEOCOLOR_LAYER_ID)) {
-      // Sisipkan tepat di BAWAH batas negara, label kota, & satelit GNSS agar semua label tetap tajam terbaca
-      const layers = map.getStyle()?.layers || [];
-      let beforeId = undefined;
-      for (const l of layers) {
-        if ((l.id || "").includes("boundary") || l.type === "symbol" || (l.id || "").startsWith("gnss-")) {
-          beforeId = l.id;
-          break;
-        }
+    const layers = map.getStyle()?.layers || [];
+    let beforeId = undefined;
+    for (const l of layers) {
+      if ((l.id || "").includes("boundary") || l.type === "symbol" || (l.id || "").startsWith("gnss-")) {
+        beforeId = l.id;
+        break;
       }
+    }
+
+    if (!map.getLayer(GEOCOLOR_LAYER_ID)) {
       map.addLayer(
         {
           id: GEOCOLOR_LAYER_ID,
           type: "raster",
           source: GEOCOLOR_SOURCE_ID,
           minzoom: 0,
-          maxzoom: 6.2, // Otomatis nonaktif penuh saat zoom masuk ke kota -> 0 beban render!
+          maxzoom: 6.2,
           paint: {
-            // Transisi cross-fade mulus dari Bumi asli (z <= 4.0) ke Navigation 3D Dark/Light (z >= 5.8)
             "raster-opacity": [
               "interpolate",
               ["linear"],
               ["zoom"],
-              0, 0.94,
-              4.0, 0.90,
+              0, 0.96,
+              4.0, 0.92,
               5.0, 0.48,
               5.8, 0.0
             ],
-            "raster-contrast": 0.08,
-            "raster-saturation": 0.06,
-            "raster-brightness-max": currentMode === "dark" ? 0.88 : 0.98
+            "raster-contrast": 0.15,
+            "raster-saturation": 0.10,
+            "raster-brightness-max": currentMode === "dark" ? 0.92 : 1.0
+          }
+        },
+        beforeId
+      );
+    } else {
+      map.setPaintProperty(GEOCOLOR_LAYER_ID, "raster-contrast", 0.15);
+      map.setPaintProperty(GEOCOLOR_LAYER_ID, "raster-saturation", 0.10);
+      map.setPaintProperty(
+        GEOCOLOR_LAYER_ID,
+        "raster-brightness-max",
+        currentMode === "dark" ? 0.92 : 1.0
+      );
+    }
+
+    // 2) Semi-transparent Atmospheric Cloud Layer above satellite basemap
+    if (!map.getSource(CLOUD_SOURCE_ID)) {
+      map.addSource(CLOUD_SOURCE_ID, {
+        type: "image",
+        url: getProceduralCloudDataUrl(),
+        coordinates: [
+          [-180, 85],
+          [180, 85],
+          [180, -85],
+          [-180, -85]
+        ]
+      });
+    }
+    if (!map.getLayer(CLOUD_LAYER_ID)) {
+      map.addLayer(
+        {
+          id: CLOUD_LAYER_ID,
+          type: "raster",
+          source: CLOUD_SOURCE_ID,
+          minzoom: 0,
+          maxzoom: 5.8,
+          paint: {
+            "raster-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              0, currentMode === "dark" ? 0.46 : 0.50,
+              3.8, currentMode === "dark" ? 0.36 : 0.40,
+              5.2, 0.0
+            ],
+            "raster-fade-duration": 0
+          }
+        },
+        beforeId
+      );
+    } else {
+      map.setPaintProperty(CLOUD_LAYER_ID, "raster-opacity", [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        0, currentMode === "dark" ? 0.46 : 0.50,
+        3.8, currentMode === "dark" ? 0.36 : 0.40,
+        5.2, 0.0
+      ]);
+    }
+
+    // 3) Solar Terminator (natural day-night twilight shading in Dark Mode)
+    if (!map.getSource(TERMINATOR_SOURCE_ID)) {
+      map.addSource(TERMINATOR_SOURCE_ID, {
+        type: "geojson",
+        data: buildSolarTerminatorGeoJson()
+      });
+    }
+    const penOp = currentMode === "dark" ? 0.22 : 0.0;
+    const umbOp = currentMode === "dark" ? 0.34 : 0.0;
+    if (!map.getLayer(TERMINATOR_PENUMBRA_ID)) {
+      map.addLayer(
+        {
+          id: TERMINATOR_PENUMBRA_ID,
+          type: "fill",
+          source: TERMINATOR_SOURCE_ID,
+          filter: ["==", ["get", "zone"], "penumbra"],
+          minzoom: 0,
+          maxzoom: 5.8,
+          paint: {
+            "fill-color": "#000814",
+            "fill-antialias": true,
+            "fill-opacity": ["interpolate", ["linear"], ["zoom"], 0, penOp, 4.2, penOp * 0.7, 5.4, 0]
           }
         },
         beforeId
       );
     } else {
       map.setPaintProperty(
-        GEOCOLOR_LAYER_ID,
-        "raster-brightness-max",
-        currentMode === "dark" ? 0.88 : 0.98
+        TERMINATOR_PENUMBRA_ID,
+        "fill-opacity",
+        ["interpolate", ["linear"], ["zoom"], 0, penOp, 4.2, penOp * 0.7, 5.4, 0]
+      );
+    }
+    if (!map.getLayer(TERMINATOR_UMBRA_ID)) {
+      map.addLayer(
+        {
+          id: TERMINATOR_UMBRA_ID,
+          type: "fill",
+          source: TERMINATOR_SOURCE_ID,
+          filter: ["==", ["get", "zone"], "umbra"],
+          minzoom: 0,
+          maxzoom: 5.8,
+          paint: {
+            "fill-color": "#000510",
+            "fill-antialias": true,
+            "fill-opacity": ["interpolate", ["linear"], ["zoom"], 0, umbOp, 4.2, umbOp * 0.7, 5.4, 0]
+          }
+        },
+        beforeId
+      );
+    } else {
+      map.setPaintProperty(
+        TERMINATOR_UMBRA_ID,
+        "fill-opacity",
+        ["interpolate", ["linear"], ["zoom"], 0, umbOp, 4.2, umbOp * 0.7, 5.4, 0]
       );
     }
   }
@@ -5876,28 +6111,28 @@
     style.light = {
       anchor: "viewport",
       color: isDark ? "#F8FAFC" : "#FFFFFF",
-      intensity: isDark ? 0.45 : 0.35,
-      position: [1.15, 210, 35]
+      intensity: isDark ? 0.55 : 0.42,
+      position: [1.35, 315, 42]
     };
-    // Sky transparan pada Dark Mode (baik Globe maupun zoom kota miring) agar bintang tetap terlihat di langit!
+    // Atmosfer realistis MapLibre v5 sky & atmosphere-blend (Dark: biru-sian lembut; Light: halo daylight bersih)
     style.sky = isDark
       ? {
           "sky-color": "rgba(0, 0, 0, 0)",
-          "horizon-color": ["interpolate", ["linear"], ["zoom"], 0, "rgba(74, 110, 138, 0.45)", 6, "rgba(46, 55, 64, 0.35)", 8, "rgba(46, 55, 64, 0.0)"],
-          "fog-color": "#2e3740",
-          "sky-horizon-blend": 0.25,
-          "horizon-fog-blend": 0.85,
-          "fog-ground-blend": 0.65,
-          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.42, 4.5, 0.22, 7, 0]
+          "horizon-color": ["interpolate", ["linear"], ["zoom"], 0, "#2B7DE9", 4.5, "#1E4B85", 7, "rgba(10, 25, 47, 0.0)"],
+          "fog-color": "#0A192F",
+          "sky-horizon-blend": 0.5,
+          "horizon-fog-blend": 0.65,
+          "fog-ground-blend": 0.42,
+          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.85, 5, 0.5, 7, 0]
         }
       : {
-          "sky-color": ["interpolate", ["linear"], ["zoom"], 0, "rgba(0, 0, 0, 0)", 5.5, "rgba(0, 0, 0, 0)", 7, "#82c2f5"],
-          "horizon-color": "rgba(216, 234, 248, 0.90)",
-          "fog-color": "#d8eaf8",
-          "sky-horizon-blend": 0.35,
-          "horizon-fog-blend": 0.85,
-          "fog-ground-blend": 0.65,
-          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.6, 5, 0.35, 7, 0]
+          "sky-color": ["interpolate", ["linear"], ["zoom"], 0, "rgba(220, 232, 247, 0.0)", 5.5, "rgba(220, 232, 247, 0.0)", 7, "#DCE8F7"],
+          "horizon-color": "#FFFFFF",
+          "fog-color": "#EAF2FB",
+          "sky-horizon-blend": 0.7,
+          "horizon-fog-blend": 0.75,
+          "fog-ground-blend": 0.5,
+          "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.75, 5, 0.4, 7, 0]
         };
 
     const addNoMaritimeFilter = (layer) => {
@@ -6087,10 +6322,30 @@
         const pnt = l.paint || (l.paint = {});
 
         if (macroPlaceIds.has(id)) {
+          // Paksa label English-only (hapus bug teks Arab terputus / bilingual) & kurangi kepadatan orbital
+          lay["text-field"] = ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]];
+          lay["text-allow-overlap"] = false;
+          lay["text-ignore-placement"] = false;
+          lay["text-padding"] = id.includes("country") || id.includes("continent") ? 18 : 12;
+          if (id.includes("country")) {
+            lay["text-size"] = ["interpolate", ["linear"], ["zoom"], 1, 9.5, 3, 11, 6, 13];
+            if (id.includes("minor") || id.includes("other") || id.endsWith("_3")) {
+              l.minzoom = Math.max(l.minzoom || 0, 3.8);
+            }
+          } else if (id.includes("city")) {
+            lay["text-size"] = ["interpolate", ["linear"], ["zoom"], 3, 9.5, 6, 11.5, 11, 13];
+            l.minzoom = Math.max(l.minzoom || 0, 3.6);
+          } else if (id.includes("continent")) {
+            lay["text-size"] = ["interpolate", ["linear"], ["zoom"], 1, 10, 3, 11.5];
+          }
           // Sembunyikan nama kota/negara raksasa saat sudah masuk lorong gedung (z>=15)
           l.maxzoom = Math.min(l.maxzoom || 24, 15.2);
           macroSymbolLayers.push(l);
           continue;
+        }
+        // Paksa English-only juga untuk semua label symbol lainnya (water_name, poi, road, dll.)
+        if (lay["text-field"] && !id.includes("shield") && !id.includes("ref")) {
+          lay["text-field"] = ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]];
         }
 
         // Default / Idle Home: nama jalan dan nama bangunan/tempat tampil LENGKAP & JELAS di atas gedung 3D.
@@ -6574,12 +6829,7 @@
       }
       lastStarCamKey = "";
       renderStarfield(map);
-      if (homePanelState.gnss && typeof renderGnssHud === "function" && lastGnssSolDetail) {
-        renderGnssHud(lastGnssSolDetail);
-      }
-      if (typeof scheduleHomeMapResize === "function") {
-        scheduleHomeMapResize();
-      }
+      window.dispatchEvent(new CustomEvent("studio:theme-changed", { detail: { mode: targetMode } }));
     } catch (err) {
       console.error("Gagal mengganti mode Navigation 3D:", err);
       setActiveButtons(currentMode || "dark", false);
@@ -6593,9 +6843,9 @@
       }
       if (typeof map.setLight === "function") {
         if (currentMode === "dark") {
-          map.setLight({ anchor: "viewport", color: "#F8FAFC", intensity: 0.45, position: [1.15, 210, 35] });
+          map.setLight({ anchor: "viewport", color: "#F8FAFC", intensity: 0.55, position: [1.35, 315, 42] });
         } else {
-          map.setLight({ anchor: "viewport", color: "#FFFFFF", intensity: 0.35, position: [1.15, 210, 35] });
+          map.setLight({ anchor: "viewport", color: "#FFFFFF", intensity: 0.42, position: [1.35, 315, 42] });
         }
       }
       syncGeoColorLayer(map);
@@ -7628,6 +7878,10 @@
       lastGnssSolDetail = d;
       if (homePanelState.gnss) renderGnssHud(d);
       if (typeof onAlertGnss === "function") onAlertGnss(d);
+    });
+    window.addEventListener("studio:theme-changed", () => {
+      if (homePanelState.gnss && lastGnssSolDetail) renderGnssHud(lastGnssSolDetail);
+      scheduleHomeMapResize();
     });
 
     // =========================================================================
