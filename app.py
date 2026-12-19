@@ -5714,9 +5714,6 @@ def build_map_html() -> str:
 
   const GEOCOLOR_SOURCE_ID = "geocolor-earth";
   const GEOCOLOR_LAYER_ID = "geocolor-earth-layer";
-  const CLOUD_SOURCE_ID = "earth-clouds-src";
-  const CLOUD_LAYER_ID = "earth-clouds-layer";
-  const CLOUD_ASSET_URL = "./assets/earth_clouds_transparent.png";
   const GEOCOLOR_TILE_URL =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{{z}}/{{y}}/{{x}}";
 
@@ -5725,12 +5722,8 @@ def build_map_html() -> str:
 
     if (!geoColorEnabled) {{
       // Teardown penuh source & layer agar 0 MB VRAM saat dimatikan
-      for (const lid of [CLOUD_LAYER_ID, GEOCOLOR_LAYER_ID]) {{
-        if (map.getLayer(lid)) map.removeLayer(lid);
-      }}
-      for (const sid of [CLOUD_SOURCE_ID, GEOCOLOR_SOURCE_ID]) {{
-        if (map.getSource(sid)) map.removeSource(sid);
-      }}
+      if (map.getLayer(GEOCOLOR_LAYER_ID)) map.removeLayer(GEOCOLOR_LAYER_ID);
+      if (map.getSource(GEOCOLOR_SOURCE_ID)) map.removeSource(GEOCOLOR_SOURCE_ID);
       return;
     }}
 
@@ -5745,18 +5738,11 @@ def build_map_html() -> str:
       }});
     }}
 
-    // Sisipkan tepat di BAWAH batas negara, label peta, orbit, vektor angin, & satelit GNSS
+    // Sisipkan tepat di BAWAH batas negara, label peta, & satelit GNSS (orbit/ikon tetap di atas!)
     const layers = map.getStyle()?.layers || [];
     let beforeId = undefined;
     for (const l of layers) {{
-      const lid = l.id || "";
-      if (
-        lid.includes("boundary") ||
-        l.type === "symbol" ||
-        lid.startsWith("gnss-") ||
-        lid.includes("orbit") ||
-        lid.includes("wind")
-      ) {{
+      if ((l.id || "").includes("boundary") || l.type === "symbol" || (l.id || "").startsWith("gnss-")) {{
         beforeId = l.id;
         break;
       }}
@@ -5797,43 +5783,6 @@ def build_map_html() -> str:
         "raster-brightness-max",
         currentMode === "dark" ? 0.92 : 1.0
       );
-    }}
-
-    // Layer Awan Statis Tajam & Bersih (PNG putih 100% transparan di area non-awan)
-    if (!map.getSource(CLOUD_SOURCE_ID)) {{
-      map.addSource(CLOUD_SOURCE_ID, {{
-        type: "image",
-        url: CLOUD_ASSET_URL,
-        coordinates: [[-180, 85.05], [180, 85.05], [180, -85.05], [-180, -85.05]]
-      }});
-    }}
-    const cloudOpacityExpr = [
-      "interpolate",
-      ["linear"],
-      ["zoom"],
-      0, 0.45,
-      4.5, 0.45,
-      5.8, 0.0
-    ];
-    if (!map.getLayer(CLOUD_LAYER_ID)) {{
-      map.addLayer(
-        {{
-          id: CLOUD_LAYER_ID,
-          type: "raster",
-          source: CLOUD_SOURCE_ID,
-          minzoom: 0,
-          maxzoom: 6.2,
-          paint: {{
-            "raster-opacity": cloudOpacityExpr,
-            "raster-contrast": 0.25,
-            "raster-fade-duration": 0
-          }}
-        }},
-        beforeId
-      );
-    }} else {{
-      map.setPaintProperty(CLOUD_LAYER_ID, "raster-opacity", cloudOpacityExpr);
-      map.setPaintProperty(CLOUD_LAYER_ID, "raster-contrast", 0.25);
     }}
   }}
 
