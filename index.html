@@ -1846,309 +1846,261 @@
   }
 
   /* =====================================================================
-     EKF & GNSS TELEMETRY GRAPHS — Warm Cream-Orange Liquid Glass Window
-     (2 explicit groups: EKF Group & GNSS Group, each Map + vN, vE, vD, H)
+     PANEL & SUB-PANEL EKF / GNSS GRAPHS (Light-Mode Reference Style)
+     Lives directly inside #home-sidebar with nested sub-panel menu!
      ===================================================================== */
-  #ekf-graph-window {
-    display: none;
-    position: fixed;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: min(1040px, calc(100vw - 96px));
-    height: min(650px, calc(100vh - 96px));
-    min-width: 520px;
-    min-height: 360px;
-    z-index: 10020;
-    flex-direction: column;
-    border-radius: 22px;
-    overflow: hidden;
-    background:
-      radial-gradient(120% 80% at 88% 4%, rgba(252, 198, 160, 0.34) 0%, rgba(255, 253, 251, 0) 56%),
-      linear-gradient(162deg, rgba(255, 253, 251, 0.96) 0%, rgba(250, 243, 232, 0.95) 54%, rgba(253, 248, 241, 0.96) 100%);
-    backdrop-filter: blur(22px) saturate(150%);
-    -webkit-backdrop-filter: blur(22px) saturate(150%);
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    box-shadow:
-      0 28px 64px rgba(24, 16, 12, 0.28),
-      0 6px 18px rgba(24, 16, 12, 0.12),
-      inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
-    color: #1C1917;
-    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  }
-  #ekf-graph-window.visible {
+  .mp-pm-group-row {
     display: flex;
-    animation: mpGlassPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    align-items: stretch;
+    gap: 2px;
   }
-  #ekf-graph-window.maximized {
-    left: 16px !important;
-    top: 16px !important;
-    transform: none !important;
-    width: calc(100vw - 32px) !important;
-    height: calc(100vh - 32px) !important;
+  .mp-pm-group-row .mp-pm-item {
+    flex: 1;
+    min-width: 0;
   }
-  .ekf-win-header {
+  .mp-pm-expand {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: rgba(28, 25, 23, 0.56);
+    width: 26px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.14s ease, color 0.14s ease, transform 0.18s ease;
+  }
+  .mp-pm-expand:hover {
+    background: rgba(255, 255, 255, 0.52);
+    color: #1C1917;
+  }
+  .mp-pm-expand svg {
+    width: 13px;
+    height: 13px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 0.18s ease;
+  }
+  .mp-pm-expand.open svg {
+    transform: rotate(180deg);
+  }
+  .mp-pm-sublist {
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    margin: 2px 4px 6px 14px;
+    padding-left: 10px;
+    border-left: 1.5px solid rgba(241, 106, 54, 0.28);
+  }
+  .mp-pm-sublist.open {
+    display: flex;
+  }
+  .mp-pm-subitem {
+    appearance: none;
+    border: none;
+    background: transparent;
+    width: 100%;
+    padding: 5px 8px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 12px 16px;
-    border-bottom: 1px solid rgba(232, 213, 196, 0.72);
-    cursor: grab;
-    user-select: none;
-    flex-shrink: 0;
-  }
-  .ekf-win-header:active {
-    cursor: grabbing;
-  }
-  .ekf-win-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-  .ekf-win-title {
-    font-size: 13.5px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: #1C1917;
-    white-space: nowrap;
-  }
-  .ekf-source-pill {
-    font-size: 10px;
+    font-family: inherit;
+    font-size: 11px;
     font-weight: 600;
-    color: #B45309;
-    background: rgba(251, 224, 200, 0.62);
-    border: 1px solid rgba(241, 106, 54, 0.24);
-    border-radius: 999px;
-    padding: 2px 8px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 240px;
+    color: rgba(28, 25, 23, 0.80);
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.14s ease;
   }
-  .ekf-win-controls {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
+  .mp-pm-subitem:hover {
+    background: rgba(255, 255, 255, 0.50);
   }
-  .ekf-seg-group {
+  .mp-pm-subcheck {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    border: 1.4px solid rgba(28, 25, 23, 0.28);
+    background: rgba(255, 255, 255, 0.55);
     display: inline-flex;
     align-items: center;
-    padding: 2px;
-    border-radius: 999px;
-    background: rgba(241, 232, 222, 0.85);
-    border: 1px solid rgba(226, 208, 192, 0.78);
+    justify-content: center;
+    transition: all 0.14s ease;
   }
-  .ekf-seg-btn {
-    border: none;
-    background: transparent;
+  .mp-pm-subcheck svg {
+    width: 9px;
+    height: 9px;
+    stroke: #FFFFFF;
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+  }
+  .mp-pm-subitem[aria-checked="true"] .mp-pm-subcheck {
+    background: linear-gradient(180deg, var(--ft-orange-hi) 0%, var(--ft-orange-lo) 100%);
+    border-color: transparent;
+  }
+  .mp-pm-subitem[aria-checked="true"] .mp-pm-subcheck svg {
+    opacity: 1;
+  }
+
+  /* Reference Light-Mode Chart Card Inside #home-sidebar */
+  .ekf-panel-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .ekf-panel-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 9.8px;
+    font-weight: 600;
+    color: #78716C;
+  }
+  .ekf-leg-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #57534E;
+  }
+  .ekf-leg-dot::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #F16A36;
+    box-shadow: 0 0 6px rgba(241, 106, 54, 0.55);
+  }
+  .ekf-leg-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #57534E;
+  }
+  .ekf-leg-line::before {
+    content: "";
+    width: 11px;
+    height: 2px;
+    border-radius: 99px;
+    background: #FFFFFF;
+    box-shadow: 0 0 0 1px rgba(120, 113, 108, 0.30);
+  }
+  .ekf-panel-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .ekf-mini-pill {
+    appearance: none;
+    border: 1px solid rgba(226, 208, 192, 0.9);
+    background: rgba(255, 255, 255, 0.72);
     color: #78716C;
     font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 600;
-    padding: 4px 10px;
+    font-size: 9.4px;
+    font-weight: 700;
+    padding: 3px 7px;
     border-radius: 999px;
     cursor: pointer;
-    transition: all 0.16s ease;
+    transition: all 0.14s ease;
     white-space: nowrap;
   }
-  .ekf-seg-btn.active {
+  .ekf-mini-pill.active {
     background: linear-gradient(180deg, #F47A45 0%, #E05824 100%);
     color: #FFFFFF;
-    box-shadow: 0 2px 6px rgba(224, 88, 36, 0.30);
+    border-color: transparent;
+    box-shadow: 0 2px 6px rgba(224, 88, 36, 0.25);
   }
-  .ekf-chip-btn {
-    border: 1px solid rgba(226, 208, 192, 0.9);
-    background: rgba(255, 255, 255, 0.82);
+  .ekf-mini-icon {
+    appearance: none;
+    border: 1px solid rgba(226, 208, 192, 0.85);
+    background: rgba(255, 255, 255, 0.78);
     color: #57534E;
-    font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 999px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    transition: all 0.16s ease;
-    white-space: nowrap;
+    transition: all 0.14s ease;
   }
-  .ekf-chip-btn.active {
-    color: #0369A1;
-    border-color: rgba(2, 132, 199, 0.42);
-    background: rgba(224, 242, 254, 0.85);
-  }
-  .ekf-chip-btn:hover {
+  .ekf-mini-icon:hover {
     background: #FFFFFF;
     color: #1C1917;
   }
-  .ekf-stats-strip {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 14px;
-    padding: 7px 16px;
-    background: rgba(255, 251, 246, 0.72);
-    border-bottom: 1px solid rgba(232, 213, 196, 0.56);
-    flex-shrink: 0;
+  .ekf-mini-icon.active {
+    background: rgba(241, 106, 54, 0.16);
+    border-color: rgba(241, 106, 54, 0.45);
+    color: #C2410C;
   }
-  .ekf-kpi {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 5px;
-    font-size: 10.5px;
-    font-weight: 700;
-    color: #1C1917;
+  .ekf-mini-icon svg {
+    width: 11px;
+    height: 11px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  .ekf-kpi em {
-    font-style: normal;
+  .ekf-card-meta-line {
     font-size: 9.5px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     color: #78716C;
+    margin-bottom: 8px;
+    letter-spacing: 0.01em;
   }
-  .ekf-win-body {
-    flex: 1;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 12px 14px 14px 14px;
+  .ekf-sub-stack {
     display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .ekf-group-section {
-    display: none;
     flex-direction: column;
     gap: 8px;
   }
-  .ekf-group-section.active {
+  .ekf-sub-slot {
     display: flex;
+    flex-direction: column;
+    gap: 3px;
   }
-  .ekf-group-head {
+  .ekf-sub-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    font-size: 10px;
+    font-weight: 700;
+    color: #1C1917;
     padding: 0 2px;
   }
-  .ekf-group-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 10.5px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #57534E;
-  }
-  .ekf-group-swatch {
-    width: 10px;
-    height: 3px;
-    border-radius: 99px;
-    display: inline-block;
-  }
-  .ekf-group-swatch.ekf { background: #F16A36; }
-  .ekf-group-swatch.gnss { background: #0284C7; }
-  .ekf-group-legend {
-    font-size: 10px;
-    font-weight: 500;
-    color: #78716C;
-  }
-  .ekf-charts-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .ekf-chart-card {
-    background: rgba(255, 255, 255, 0.86);
-    border: 1px solid rgba(232, 213, 196, 0.72);
-    border-radius: 14px;
-    padding: 8px 10px 6px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    box-shadow: 0 2px 8px rgba(42, 28, 18, 0.04);
-  }
-  .ekf-chart-card.map-card {
-    grid-column: 1 / -1;
-  }
-  .ekf-chart-label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 10.5px;
-    font-weight: 700;
-    color: #1C1917;
-  }
-  .ekf-chart-label span {
-    font-size: 9.5px;
+  .ekf-sub-head span {
+    font-size: 9.2px;
     font-weight: 600;
     color: #78716C;
   }
-  .ekf-chart-canvas {
+  .ekf-sub-canvas {
     width: 100%;
-    height: 128px;
+    height: 122px;
     display: block;
+    border-radius: 14px;
     cursor: crosshair;
   }
-  .ekf-chart-card.map-card .ekf-chart-canvas {
-    height: 196px;
+  .ekf-sub-canvas.map-canvas {
+    height: 152px;
   }
-  #ekf-graph-window.single-group .ekf-chart-card.map-card .ekf-chart-canvas {
-    height: 240px;
-  }
-  #ekf-graph-window.single-group .ekf-chart-canvas {
-    height: 148px;
-  }
-  .ekf-win-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 7px 16px;
-    border-top: 1px solid rgba(232, 213, 196, 0.65);
-    background: rgba(255, 252, 248, 0.84);
-    font-size: 10.5px;
-    color: #57534E;
-    flex-shrink: 0;
-  }
-  #ekf-hover-readout {
+  .ekf-status-chip {
+    font-size: 9px;
+    font-weight: 700;
+    color: #9A3412;
+    background: rgba(251, 224, 200, 0.65);
+    border: 1px solid rgba(241, 106, 54, 0.24);
+    border-radius: 999px;
+    padding: 2px 7px;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .ekf-tag {
-    display: inline-block;
-    padding: 1px 5px;
-    border-radius: 5px;
-    background: rgba(241, 106, 54, 0.14);
-    color: #C2410C;
-    font-weight: 700;
-    font-size: 9.5px;
-  }
-  .gnss-tag {
-    display: inline-block;
-    padding: 1px 5px;
-    border-radius: 5px;
-    background: rgba(2, 132, 199, 0.13);
-    color: #0369A1;
-    font-weight: 700;
-    font-size: 9.5px;
-  }
-  #ekf-win-resizer {
-    position: absolute;
-    right: 4px;
-    bottom: 4px;
-    width: 14px;
-    height: 14px;
-    cursor: nwse-resize;
-    border-right: 2px solid rgba(120, 113, 108, 0.45);
-    border-bottom: 2px solid rgba(120, 113, 108, 0.45);
-    border-bottom-right-radius: 4px;
-  }
-  @media (max-width: 720px) {
-    .ekf-charts-grid {
-      grid-template-columns: 1fr;
-    }
   }
 
   /* Left-edge drag-to-resize handle (1:1 match with #mp-resize-sidebar!) */
@@ -3425,104 +3377,6 @@
 <div id="sat-detail-card"></div>
 <div id="sat-hover-card" aria-hidden="true"></div>
 
-<!-- Floating Liquid Glass EKF & GNSS Telemetry Graph Window (default hidden) -->
-<section id="ekf-graph-window" aria-label="EKF and GNSS Telemetry Graphs" aria-hidden="true">
-  <header class="ekf-win-header" id="ekf-win-drag" title="Drag to move window">
-    <div class="ekf-win-brand">
-      <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
-      <span class="mp-brand-dot"></span>
-      <span class="ekf-win-title" id="ekf-win-title-text">EKF &amp; GNSS Telemetry Graphs</span>
-      <span class="ekf-source-pill" id="ekf-source-label">C++ ExtendedKF</span>
-    </div>
-    <div class="ekf-win-controls">
-      <div class="ekf-seg-group" role="group" aria-label="EKF Data Source">
-        <button class="ekf-seg-btn active" type="button" data-ekf-source="mission">Active Mission</button>
-        <button class="ekf-seg-btn" type="button" data-ekf-source="dataset">PX4 Dataset</button>
-      </div>
-      <button class="ekf-chip-btn active" id="ekf-overlay-btn" type="button" title="Overlay EKF &amp; GNSS curves on each chart">Overlay</button>
-      <button class="ekf-chip-btn" id="ekf-refresh-btn" type="button" title="Re-run C++ ExtendedKF">Run</button>
-      <button class="home-hdr-btn" id="ekf-win-max" type="button" title="Toggle maximize" aria-label="Maximize graphs">
-        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
-      </button>
-      <button class="home-hdr-btn" id="ekf-win-close" type="button" title="Close graphs" aria-label="Close graphs">
-        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-    </div>
-  </header>
-
-  <div class="ekf-stats-strip" id="ekf-stats-strip">
-    <span class="ekf-kpi"><em>Engine</em>C++ ExtendedKF (15-State ESKF)</span>
-  </div>
-
-  <div class="ekf-win-body">
-    <!-- GROUP 1: EKF (15-State Extended Kalman Filter) -->
-    <div class="ekf-group-section" id="ekf-group-section">
-      <div class="ekf-group-head">
-        <span class="ekf-group-title"><span class="ekf-group-swatch ekf"></span>EKF Group &mdash; 15-State Extended Kalman Filter</span>
-        <span class="ekf-group-legend">Closed-loop ESKF fused estimate (core/ExtendedKF.cpp)</span>
-      </div>
-      <div class="ekf-charts-grid">
-        <div class="ekf-chart-card map-card">
-          <div class="ekf-chart-label">EKF Trajectory Map<span>Local East &ndash; North (m) &middot; Origin Lat/Lon</span></div>
-          <canvas class="ekf-chart-canvas" data-chart-group="ekf" data-chart-kind="map"></canvas>
-        </div>
-        <div class="ekf-chart-card">
-          <div class="ekf-chart-label">EKF Velocity vN<span>North (m/s)</span></div>
-          <canvas class="ekf-chart-canvas" data-chart-group="ekf" data-chart-kind="vN"></canvas>
-        </div>
-        <div class="ekf-chart-card">
-          <div class="ekf-chart-label">EKF Velocity vE<span>East (m/s)</span></div>
-          <canvas class="ekf-chart-canvas" data-chart-group="ekf" data-chart-kind="vE"></canvas>
-        </div>
-        <div class="ekf-chart-card">
-          <div class="ekf-chart-label">EKF Velocity vD<span>Down (m/s)</span></div>
-          <canvas class="ekf-chart-canvas" data-chart-group="ekf" data-chart-kind="vD"></canvas>
-        </div>
-        <div class="ekf-chart-card">
-          <div class="ekf-chart-label">EKF Height<span>Altitude (m)</span></div>
-          <canvas class="ekf-chart-canvas" data-chart-group="ekf" data-chart-kind="height"></canvas>
-        </div>
-      </div>
-    </div>
-
-    <!-- GROUP 2: GNSS (Raw GNSS Receiver Measurements) -->
-    <div class="ekf-group-section" id="gnss-group-section">
-      <div class="ekf-group-head">
-        <span class="ekf-group-title"><span class="ekf-group-swatch gnss"></span>GNSS Group &mdash; Raw Receiver Measurements</span>
-        <span class="ekf-group-legend">Input observations feeding ESKF correction</span>
-      </div>
-      <div class="ekf-charts-grid">
-        <div class="ekf-chart-card map-card">
-          <div class="ekf-chart-label">GNSS Trajectory Map<span>Local East &ndash; North (m) &middot; Origin Lat/Lon</span></div>
-          <canvas class="ekf-chart-canvas" data-chart-group="gnss" data-chart-kind="map"></canvas>
-        </div>
-        <div class="ekf-chart-card">
-          <div class="ekf-chart-label">GNSS Velocity vN<span>North (m/s)</span></div>
-          <canvas class="ekf-chart-canvas" data-chart-group="gnss" data-chart-kind="vN"></canvas>
-        </div>
-        <div class="ekf-chart-card">
-          <div class="ekf-chart-label">GNSS Velocity vE<span>East (m/s)</span></div>
-          <canvas class="ekf-chart-canvas" data-chart-group="gnss" data-chart-kind="vE"></canvas>
-        </div>
-        <div class="ekf-chart-card">
-          <div class="ekf-chart-label">GNSS Velocity vD<span>Down (m/s)</span></div>
-          <canvas class="ekf-chart-canvas" data-chart-group="gnss" data-chart-kind="vD"></canvas>
-        </div>
-        <div class="ekf-chart-card">
-          <div class="ekf-chart-label">GNSS Height<span>Altitude (m)</span></div>
-          <canvas class="ekf-chart-canvas" data-chart-group="gnss" data-chart-kind="height"></canvas>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <footer class="ekf-win-footer">
-    <div id="ekf-hover-readout">Hover any chart to inspect values &middot; Click time-series in Active Mission to seek</div>
-    <span>Drag header to move &middot; Corner to resize</span>
-  </footer>
-  <div id="ekf-win-resizer" title="Drag to resize"></div>
-</section>
-
 <!-- Home 3D iPhone Liquid Glass "Panel" Switcher (bottom-right of 3D viewport) -->
 <div id="home-panel-wrap">
   <div id="home-panel-menu" role="menu" aria-label="Home 3D Panels">
@@ -3554,24 +3408,49 @@
         <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
       </span>
     </button>
-    <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="ekf">
-      <div>
-        <div class="mp-pm-label">EKF Graphs</div>
-        <div class="mp-pm-sub">15-State ESKF Map, vN, vE, vD, H</div>
-      </div>
-      <span class="mp-pm-check" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-      </span>
-    </button>
-    <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="gnssGraph">
-      <div>
-        <div class="mp-pm-label">GNSS Graphs</div>
-        <div class="mp-pm-sub">Raw GNSS Map, vN, vE, vD, H</div>
-      </div>
-      <span class="mp-pm-check" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-      </span>
-    </button>
+    <div class="mp-pm-group-row">
+      <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="ekf">
+        <div>
+          <div class="mp-pm-label">EKF Graphs</div>
+          <div class="mp-pm-sub">Orange ESKF &middot; Live GNSS</div>
+        </div>
+        <span class="mp-pm-check" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </span>
+      </button>
+      <button class="mp-pm-expand" type="button" data-sublist-expand="ekf" aria-label="Expand EKF sub-panels" title="Sub-panel EKF">
+        <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </div>
+    <div class="mp-pm-sublist" id="sublist-ekf">
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="ekf:map"><span>Trajectory Map</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="ekf:vN"><span>Velocity vN</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="ekf:vE"><span>Velocity vE</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="ekf:vD"><span>Velocity vD</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="ekf:height"><span>Height (Alt)</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+    </div>
+
+    <div class="mp-pm-group-row">
+      <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="gnssGraph">
+        <div>
+          <div class="mp-pm-label">GNSS Graphs</div>
+          <div class="mp-pm-sub">White raw GNSS &middot; Live epochs</div>
+        </div>
+        <span class="mp-pm-check" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </span>
+      </button>
+      <button class="mp-pm-expand" type="button" data-sublist-expand="gnss" aria-label="Expand GNSS sub-panels" title="Sub-panel GNSS">
+        <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </div>
+    <div class="mp-pm-sublist" id="sublist-gnss">
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:map"><span>Trajectory Map</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:vN"><span>Velocity vN</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:vE"><span>Velocity vE</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:vD"><span>Velocity vD</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="true" data-sub-toggle="gnss:height"><span>Height (Alt)</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+    </div>
   </div>
   <button id="home-panel-btn" type="button" aria-haspopup="true" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -3683,6 +3562,112 @@
           <button class="chip-btn active" type="button" data-gnss-maxch="16">16 SV</button>
           <button class="chip-btn" type="button" data-gnss-maxch="24">24 SV</button>
           <button class="chip-btn" type="button" data-gnss-maxch="0">All</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Card 3: EKF Graphs (Orange EKF + White GNSS overlay, inside Studio Panel) -->
+    <section class="home-card" id="home-card-ekf" data-home-card="ekf">
+      <div class="home-card-head" title="Drag to reorder card">
+        <span class="home-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="home-card-title">EKF Graphs</span>
+        </span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span id="ekf-card-status" class="ekf-status-chip">WAITING</span>
+          <button class="home-card-close" type="button" data-home-card-close="ekf" aria-label="Hide EKF Graphs">&times;</button>
+        </div>
+      </div>
+      <div class="ekf-panel-top">
+        <div class="ekf-panel-legend">
+          <span class="ekf-leg-dot">EKF</span>
+          <span class="ekf-leg-line">GNSS</span>
+        </div>
+        <div class="ekf-panel-actions">
+          <button class="ekf-mini-pill active" type="button" data-ekf-src-pill="live">Live</button>
+          <button class="ekf-mini-pill" type="button" data-ekf-src-pill="dataset">CSV</button>
+          <button class="ekf-mini-icon active" type="button" data-ekf-overlay-toggle title="Toggle GNSS overlay">
+            <svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-7"/></svg>
+          </button>
+          <button class="ekf-mini-icon" type="button" data-ekf-reset-btn title="Reset live buffer / Re-run CSV">
+            <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="ekf-card-meta-line" id="ekf-card-meta">Live C++ ExtendedKF &middot; Event-driven GNSS</div>
+      <div class="ekf-sub-stack">
+        <div class="ekf-sub-slot" id="ekf-slot-ekf-map">
+          <div class="ekf-sub-head">Trajectory Map<span>Local E&ndash;N (m)</span></div>
+          <canvas class="ekf-sub-canvas map-canvas" data-ekf-grp="ekf" data-ekf-kind="map"></canvas>
+        </div>
+        <div class="ekf-sub-slot" id="ekf-slot-ekf-vN">
+          <div class="ekf-sub-head">Velocity vN<span>m/s</span></div>
+          <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="vN"></canvas>
+        </div>
+        <div class="ekf-sub-slot" id="ekf-slot-ekf-vE">
+          <div class="ekf-sub-head">Velocity vE<span>m/s</span></div>
+          <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="vE"></canvas>
+        </div>
+        <div class="ekf-sub-slot" id="ekf-slot-ekf-vD">
+          <div class="ekf-sub-head">Velocity vD<span>m/s</span></div>
+          <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="vD"></canvas>
+        </div>
+        <div class="ekf-sub-slot" id="ekf-slot-ekf-height">
+          <div class="ekf-sub-head">Height (Alt)<span>m</span></div>
+          <canvas class="ekf-sub-canvas" data-ekf-grp="ekf" data-ekf-kind="height"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Card 4: GNSS Graphs (White GNSS + Orange EKF overlay, inside Studio Panel) -->
+    <section class="home-card" id="home-card-gnssGraph" data-home-card="gnssGraph">
+      <div class="home-card-head" title="Drag to reorder card">
+        <span class="home-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="home-card-title">GNSS Graphs</span>
+        </span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span id="gnss-card-status" class="ekf-status-chip">WAITING</span>
+          <button class="home-card-close" type="button" data-home-card-close="gnssGraph" aria-label="Hide GNSS Graphs">&times;</button>
+        </div>
+      </div>
+      <div class="ekf-panel-top">
+        <div class="ekf-panel-legend">
+          <span class="ekf-leg-line">GNSS</span>
+          <span class="ekf-leg-dot">EKF</span>
+        </div>
+        <div class="ekf-panel-actions">
+          <button class="ekf-mini-pill active" type="button" data-ekf-src-pill="live">Live</button>
+          <button class="ekf-mini-pill" type="button" data-ekf-src-pill="dataset">CSV</button>
+          <button class="ekf-mini-icon active" type="button" data-ekf-overlay-toggle title="Toggle EKF overlay">
+            <svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-7"/></svg>
+          </button>
+          <button class="ekf-mini-icon" type="button" data-ekf-reset-btn title="Reset live buffer / Re-run CSV">
+            <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="ekf-card-meta-line" id="gnss-card-meta">Event-driven GNSSConstellation</div>
+      <div class="ekf-sub-stack">
+        <div class="ekf-sub-slot" id="ekf-slot-gnss-map">
+          <div class="ekf-sub-head">Trajectory Map<span>Local E&ndash;N (m)</span></div>
+          <canvas class="ekf-sub-canvas map-canvas" data-ekf-grp="gnss" data-ekf-kind="map"></canvas>
+        </div>
+        <div class="ekf-sub-slot" id="ekf-slot-gnss-vN">
+          <div class="ekf-sub-head">Velocity vN<span>m/s</span></div>
+          <canvas class="ekf-sub-canvas" data-ekf-grp="gnss" data-ekf-kind="vN"></canvas>
+        </div>
+        <div class="ekf-sub-slot" id="ekf-slot-gnss-vE">
+          <div class="ekf-sub-head">Velocity vE<span>m/s</span></div>
+          <canvas class="ekf-sub-canvas" data-ekf-grp="gnss" data-ekf-kind="vE"></canvas>
+        </div>
+        <div class="ekf-sub-slot" id="ekf-slot-gnss-vD">
+          <div class="ekf-sub-head">Velocity vD<span>m/s</span></div>
+          <canvas class="ekf-sub-canvas" data-ekf-grp="gnss" data-ekf-kind="vD"></canvas>
+        </div>
+        <div class="ekf-sub-slot" id="ekf-slot-gnss-height">
+          <div class="ekf-sub-head">Height (Alt)<span>m</span></div>
+          <canvas class="ekf-sub-canvas" data-ekf-grp="gnss" data-ekf-kind="height"></canvas>
         </div>
       </div>
     </section>
@@ -5731,9 +5716,14 @@
       ekf: false,
       gnssGraph: false
     };
-    const HOME_SIDEBAR_KEYS = ["gnss", "signal"];
+    const homeSubState = {
+      ekf: { map: true, vN: true, vE: true, vD: true, height: true },
+      gnss: { map: true, vN: true, vE: true, vD: true, height: true }
+    };
+    const HOME_SIDEBAR_KEYS = ["gnss", "signal", "ekf", "gnssGraph"];
     let homePanelFloating = false;
     let homeDockWidthPx = 312;
+    let homeUserResized = false;
 
     const homePanelBtn = document.getElementById("home-panel-btn");
     const homePanelMenu = document.getElementById("home-panel-menu");
@@ -5757,6 +5747,9 @@
         if (window.__liveLayers && typeof window.__liveLayers.resizeWind === "function") {
           window.__liveLayers.resizeWind();
         }
+        if (window.__ekfCharts && typeof window.__ekfCharts.redraw === "function") {
+          window.__ekfCharts.redraw();
+        }
       });
     }
 
@@ -5775,26 +5768,59 @@
         if (item) item.setAttribute("aria-checked", on ? "true" : "false");
       }
       const anyRightOpen = rightCardCount > 0;
+      const anyEkfOpen = !!(homePanelState.ekf || homePanelState.gnssGraph);
+      if (anyEkfOpen && !homePanelFloating && !homeUserResized && homeDockWidthPx < 378) {
+        homeDockWidthPx = 378;
+        document.documentElement.style.setProperty("--home-side-w", `${homeDockWidthPx}px`);
+      }
       document.body.classList.toggle("home-panel-open", anyRightOpen);
       document.body.classList.toggle("home-panel-docked", anyRightOpen && !homePanelFloating);
       document.body.classList.toggle("home-show-playback", !!homePanelState.playback);
       document.body.classList.toggle("gnss-hud-on", !!homePanelState.gnss);
+      document.body.classList.toggle("ekf-panel-on", anyEkfOpen);
       if (swGnssHud) swGnssHud.classList.toggle("on", !!homePanelState.gnss);
       if (homePanelBadge) {
         homePanelBadge.textContent = String(activeCount);
         homePanelBadge.classList.toggle("has-count", activeCount > 0);
       }
-      if (homePanelState.gnss) {
-        if (typeof renderGnssHud === "function" && lastGnssSolDetail) renderGnssHud(lastGnssSolDetail);
+      if (homePanelState.gnss || anyEkfOpen) {
+        if (homePanelState.gnss && typeof renderGnssHud === "function" && lastGnssSolDetail) renderGnssHud(lastGnssSolDetail);
         if (window.__drone3d && typeof window.__drone3d.triggerGnssEval === "function") {
           window.__drone3d.triggerGnssEval();
         }
       }
-      if (window.__ekfCharts && typeof window.__ekfCharts.syncVisibility === "function") {
-        window.__ekfCharts.syncVisibility(homePanelState.ekf, homePanelState.gnssGraph);
+      if (window.__ekfCharts && typeof window.__ekfCharts.syncState === "function") {
+        window.__ekfCharts.syncState(homePanelState, homeSubState);
       }
       scheduleHomeMapResize();
     }
+    // Sub-panel expand/collapse & per-chart toggles inside #home-panel-menu
+    document.querySelectorAll("[data-sublist-expand]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const key = btn.getAttribute("data-sublist-expand");
+        const list = document.getElementById(`sublist-${key}`);
+        if (!list) return;
+        const open = !list.classList.contains("open");
+        list.classList.toggle("open", open);
+        btn.classList.toggle("open", open);
+      });
+    });
+    document.querySelectorAll("[data-sub-toggle]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const raw = btn.getAttribute("data-sub-toggle") || "";
+        const [grp, kind] = raw.split(":");
+        if (!grp || !kind || !homeSubState[grp]) return;
+        homeSubState[grp][kind] = !homeSubState[grp][kind];
+        btn.setAttribute("aria-checked", homeSubState[grp][kind] ? "true" : "false");
+        const parentKey = grp === "ekf" ? "ekf" : "gnssGraph";
+        if (homeSubState[grp][kind] && !homePanelState[parentKey]) {
+          homePanelState[parentKey] = true;
+        }
+        syncHomePanelUi();
+      });
+    });
     window.__closeEkfGraphs = () => {
       homePanelState.ekf = false;
       homePanelState.gnssGraph = false;

@@ -24,6 +24,109 @@ class EKFBridgeClient:
         self._dataset_cache: bytes | None = None
         self._mission_cache: collections.OrderedDict[str, bytes] = collections.OrderedDict()
         self._mission_cache_max = 8
+        self._live_lock = threading.Lock()
+        self._live_proc: subprocess.Popen[str] | None = None
+
+    def _ensure_live_started(self) -> subprocess.Popen[str] | None:
+        if not self.exe_path.exists():
+            return None
+        if self._live_proc is not None and self._live_proc.poll() is None:
+            return self._live_proc
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        self._live_proc = subprocess.Popen(
+            [str(self.exe_path), "live"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            bufsize=1,
+            creationflags=creationflags,
+        )
+        return self._live_proc
+
+    def close(self) -> None:
+        with self._live_lock:
+            if self._live_proc is not None and self._live_proc.poll() is None:
+                try:
+                    if self._live_proc.stdin:
+                        self._live_proc.stdin.write("QUIT\n")
+                        self._live_proc.stdin.flush()
+                    self._live_proc.wait(timeout=1.0)
+                except Exception:
+                    try:
+                        self._live_proc.kill()
+                    except Exception:
+                        pass
+            self._live_proc = None
+
+    def _send_live_cmd(self, line: str) -> bytes:
+        with self._live_lock:
+            for attempt in range(2):
+                proc = self._ensure_live_started()
+                if proc is None or proc.stdin is None or proc.stdout is None:
+                    break
+                try:
+                    proc.stdin.write(line + "\n")
+                    proc.stdin.flush()
+                    resp_line = proc.stdout.readline()
+                    if resp_line:
+                        cleaned = resp_line.strip()
+                        if cleaned.startswith("{"):
+                            return cleaned.encode("utf-8")
+                except Exception:
+                    pass
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+                self._live_proc = None
+                if attempt == 1:
+                    break
+        return b'{"ok":false,"error":"ekf_live_bridge_unavailable"}'
+
+    def live_reset_raw_json(self, req: dict[str, Any]) -> bytes:
+        t = float(req.get("t", 0.0) or 0.0)
+        lat = float(req.get("latDeg", req.get("lat", 0.0)) or 0.0)
+        lon = float(req.get("lonDeg", req.get("lon", 0.0)) or 0.0)
+        alt = float(req.get("altMsl", req.get("alt", 0.0)) or 0.0)
+        v_n = float(req.get("vN", 0.0) or 0.0)
+        v_e = float(req.get("vE", 0.0) or 0.0)
+        v_d = float(req.get("vD", 0.0) or 0.0)
+        roll = float(req.get("rollDeg", req.get("roll", 0.0)) or 0.0)
+        pitch = float(req.get("pitchDeg", req.get("pitch", 0.0)) or 0.0)
+        yaw = float(req.get("yawDeg", req.get("yaw", 0.0)) or 0.0)
+        eph = float(req.get("eph", 2.0) or 2.0)
+        epv = float(req.get("epv", 4.0) or 4.0)
+        cmd = (
+            f"RESET {t:.4f} {lat:.8f} {lon:.8f} {alt:.3f} "
+            f"{v_n:.4f} {v_e:.4f} {v_d:.4f} "
+            f"{roll:.3f} {pitch:.3f} {yaw:.3f} {eph:.3f} {epv:.3f}"
+        )
+        return self._send_live_cmd(cmd)
+
+    def live_step_raw_json(self, req: dict[str, Any]) -> bytes:
+        dt = float(req.get("dt", 0.2) or 0.2)
+        t = float(req.get("t", 0.0) or 0.0)
+        lat = float(req.get("latDeg", req.get("lat", 0.0)) or 0.0)
+        lon = float(req.get("lonDeg", req.get("lon", 0.0)) or 0.0)
+        alt = float(req.get("altMsl", req.get("alt", 0.0)) or 0.0)
+        v_n = float(req.get("vN", 0.0) or 0.0)
+        v_e = float(req.get("vE", 0.0) or 0.0)
+        v_d = float(req.get("vD", 0.0) or 0.0)
+        roll = float(req.get("rollDeg", req.get("roll", 0.0)) or 0.0)
+        pitch = float(req.get("pitchDeg", req.get("pitch", 0.0)) or 0.0)
+        yaw = float(req.get("yawDeg", req.get("yaw", 0.0)) or 0.0)
+        has_gnss = 1 if req.get("hasGnss", True) else 0
+        fix_type = int(req.get("fixType", 0) or 0)
+        eph = float(req.get("eph", 2.5) or 2.5)
+        epv = float(req.get("epv", 5.0) or 5.0)
+        cmd = (
+            f"STEP {dt:.4f} {t:.4f} {lat:.8f} {lon:.8f} {alt:.3f} "
+            f"{v_n:.4f} {v_e:.4f} {v_d:.4f} "
+            f"{roll:.3f} {pitch:.3f} {yaw:.3f} {has_gnss} {fix_type} {eph:.3f} {epv:.3f}"
+        )
+        return self._send_live_cmd(cmd)
 
     def _resolve_dataset_paths(self) -> tuple[Path, Path, Path | None] | None:
         data_dir = self.repo_root / "sim" / "data"

@@ -1018,12 +1018,318 @@ static int runMissionMode() {
     return 0;
 }
 
+struct LiveState {
+    bool initialized = false;
+    double prev_t = 0.0;
+    double prev_lat_rad = 0.0;
+    double prev_lon_rad = 0.0;
+    double prev_alt_m = 0.0;
+    Eigen::Vector3f prev_v = Eigen::Vector3f::Zero();
+    Eigen::Matrix3f prev_dcm = Eigen::Matrix3f::Identity();
+    Eigen::Vector3f ba_est = Eigen::Vector3f::Zero();
+    Eigen::Vector3f bg_est = Eigen::Vector3f::Zero();
+    INSMechanization ins;
+    IMUPreProcessing preProc;
+    ExtendedKF ekf;
+    std::mt19937 rng{20260419u};
+    std::normal_distribution<float> norm{0.0f, 1.0f};
+};
+
+static int runLiveMode() {
+    LiveState st;
+    const Eigen::Vector3f ba_true(0.05f, -0.04f, 0.03f);
+    const Eigen::Vector3f bg_true(0.0012f, -0.0010f, 0.0015f);
+    const float acc_noise_std = 0.05f;
+    const float gyr_noise_std = 0.0035f;
+    const float vel_sigma_nom = 0.25f;
+
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        line.erase(std::remove(line.begin(), line.end(), '\r'), line.end());
+        if (line.empty()) continue;
+
+        std::istringstream iss(line);
+        std::string cmd;
+        iss >> cmd;
+
+        if (cmd == "QUIT") {
+            std::cout << "{\"ok\":true,\"quit\":true}\n" << std::flush;
+            break;
+        }
+
+        if (cmd == "RESET") {
+            double t = 0.0, lat_d = 0.0, lon_d = 0.0, alt_m = 0.0;
+            double vN = 0.0, vE = 0.0, vD = 0.0;
+            double roll_d = 0.0, pitch_d = 0.0, yaw_d = 0.0;
+            double eph = 2.0, epv = 4.0;
+            if (!(iss >> t >> lat_d >> lon_d >> alt_m >> vN >> vE >> vD >> roll_d >> pitch_d >> yaw_d >> eph >> epv)) {
+                emitError("Invalid RESET args");
+                continue;
+            }
+            const double lat_r = deg2rad(finiteOr(lat_d));
+            const double lon_r = deg2rad(finiteOr(lon_d));
+            const double alt_c = finiteOr(alt_m);
+            const float roll_r = static_cast<float>(deg2rad(finiteOr(roll_d)));
+            const float pitch_r = static_cast<float>(deg2rad(finiteOr(pitch_d)));
+            const float yaw_r = static_cast<float>(deg2rad(finiteOr(yaw_d)));
+            const float pos_h = static_cast<float>(std::max(0.4, std::min(50.0, finiteOr(eph, 2.0))));
+            const float pos_v = static_cast<float>(std::max(0.8, std::min(80.0, finiteOr(epv, 4.0))));
+
+            st.ins.initialize(lat_r, lon_r, alt_c, roll_r, pitch_r, yaw_r);
+            st.preProc.setBiasesStatic(Eigen::Vector3f::Zero(), Eigen::Vector3f::Zero());
+            st.preProc.setScaleCrossMatrices(Eigen::Matrix3f::Identity(),
+                                             Eigen::Matrix3f::Identity(),
+                                             Eigen::Matrix3f::Zero());
+            initStandardEkf(st.ekf, pos_h, pos_v, vel_sigma_nom);
+            st.ba_est = Eigen::Vector3f::Zero();
+            st.bg_est = Eigen::Vector3f::Zero();
+            st.rng.seed(20260419u);
+            st.norm.reset();
+
+            st.prev_t = finiteOr(t);
+            st.prev_lat_rad = lat_r;
+            st.prev_lon_rad = lon_r;
+            st.prev_alt_m = alt_c;
+            st.prev_v = Eigen::Vector3f(static_cast<float>(finiteOr(vN)),
+                                        static_cast<float>(finiteOr(vE)),
+                                        static_cast<float>(finiteOr(vD)));
+            st.prev_dcm = eulerToDcm(roll_r, pitch_r, yaw_r);
+            st.initialized = true;
+
+            std::cout << "{\"ok\":true,\"reset\":true}\n" << std::flush;
+            continue;
+        }
+
+        if (cmd == "STEP") {
+            double dt_in = 0.2, t = 0.0, lat_d = 0.0, lon_d = 0.0, alt_m = 0.0;
+            double vN = 0.0, vE = 0.0, vD = 0.0;
+            double roll_d = 0.0, pitch_d = 0.0, yaw_d = 0.0;
+            int hasGnss = 0, fixType = 0;
+            double eph = 2.5, epv = 5.0;
+            if (!(iss >> dt_in >> t >> lat_d >> lon_d >> alt_m >> vN >> vE >> vD
+                      >> roll_d >> pitch_d >> yaw_d >> hasGnss >> fixType >> eph >> epv)) {
+                emitError("Invalid STEP args");
+                continue;
+            }
+
+            const double lat_r = deg2rad(finiteOr(lat_d));
+            const double lon_r = deg2rad(finiteOr(lon_d));
+            const double alt_c = finiteOr(alt_m);
+            const float roll_r = static_cast<float>(deg2rad(finiteOr(roll_d)));
+            const float pitch_r = static_cast<float>(deg2rad(finiteOr(pitch_d)));
+            const float yaw_r = static_cast<float>(deg2rad(finiteOr(yaw_d)));
+            const Eigen::Vector3f v_cur(static_cast<float>(finiteOr(vN)),
+                                        static_cast<float>(finiteOr(vE)),
+                                        static_cast<float>(finiteOr(vD)));
+            const Eigen::Matrix3f dcm_cur = eulerToDcm(roll_r, pitch_r, yaw_r);
+
+            if (!st.initialized) {
+                st.ins.initialize(lat_r, lon_r, alt_c, roll_r, pitch_r, yaw_r);
+                st.preProc.setBiasesStatic(Eigen::Vector3f::Zero(), Eigen::Vector3f::Zero());
+                st.preProc.setScaleCrossMatrices(Eigen::Matrix3f::Identity(),
+                                                 Eigen::Matrix3f::Identity(),
+                                                 Eigen::Matrix3f::Zero());
+                initStandardEkf(st.ekf, 2.0f, 4.0f, vel_sigma_nom);
+                st.ba_est = Eigen::Vector3f::Zero();
+                st.bg_est = Eigen::Vector3f::Zero();
+                st.prev_t = finiteOr(t);
+                st.prev_lat_rad = lat_r;
+                st.prev_lon_rad = lon_r;
+                st.prev_alt_m = alt_c;
+                st.prev_v = v_cur;
+                st.prev_dcm = dcm_cur;
+                st.initialized = true;
+            }
+
+            const double dt_total = std::max(0.01, std::min(5.0, finiteOr(dt_in, 0.2)));
+            const int nSub = std::max(1, static_cast<int>(std::ceil(dt_total / 0.01)));
+            const float dt_sub = static_cast<float>(dt_total / nSub);
+
+            const Eigen::Vector3f a_n = (v_cur - st.prev_v) / static_cast<float>(dt_total);
+            // Clamp extreme synthetic acceleration spikes on teleport/seek
+            Eigen::Vector3f a_n_clamped = a_n;
+            for (int ax = 0; ax < 3; ++ax) {
+                if (!std::isfinite(a_n_clamped(ax))) a_n_clamped(ax) = 0.0f;
+                a_n_clamped(ax) = std::max(-15.0f, std::min(15.0f, a_n_clamped(ax)));
+            }
+
+            const Eigen::Matrix3f dcm_diff = (dcm_cur - st.prev_dcm) / static_cast<float>(dt_total);
+
+            for (int s = 0; s < nSub; ++s) {
+                const float f0 = static_cast<float>(s) / static_cast<float>(nSub);
+                const float f1 = static_cast<float>(s + 1) / static_cast<float>(nSub);
+                const double fm = 0.5 * (f0 + f1);
+
+                const double lat_m = st.prev_lat_rad + (lat_r - st.prev_lat_rad) * fm;
+                const double alt_m_i = st.prev_alt_m + (alt_c - st.prev_alt_m) * fm;
+                const Eigen::Vector3f v_m = st.prev_v + (v_cur - st.prev_v) * static_cast<float>(fm);
+
+                double rn = 0.0, re = 0.0;
+                st.ins.computeEarth(lat_m, rn, re);
+                const Eigen::Vector3f g_n = wgs84Gravity(lat_m, alt_m_i);
+                const Eigen::Matrix3f O_ie = omegaIeNed(lat_m);
+                const Eigen::Matrix3f O_en = omegaEnNed(v_m, lat_m, alt_m_i, rn, re);
+                const Eigen::Vector3f fn_true = a_n_clamped - g_n + (O_en + 2.0f * O_ie) * v_m;
+
+                const Eigen::Matrix3f C_m = st.prev_dcm + (dcm_cur - st.prev_dcm) * static_cast<float>(fm);
+                const Eigen::Vector3f fb_meas = C_m.transpose() * fn_true + ba_true +
+                                                Eigen::Vector3f(st.norm(st.rng), st.norm(st.rng), st.norm(st.rng)) * acc_noise_std;
+
+                const Eigen::Matrix3f skewW = (C_m.transpose() * dcm_diff) + (C_m.transpose() * (O_ie + O_en) * C_m);
+                Eigen::Vector3f wb_true(
+                    0.5f * (skewW(2, 1) - skewW(1, 2)),
+                    0.5f * (skewW(0, 2) - skewW(2, 0)),
+                    0.5f * (skewW(1, 0) - skewW(0, 1)));
+                for (int ax = 0; ax < 3; ++ax) {
+                    if (!std::isfinite(wb_true(ax))) wb_true(ax) = 0.0f;
+                    wb_true(ax) = std::max(-4.0f, std::min(4.0f, wb_true(ax)));
+                }
+                const Eigen::Vector3f wb_meas = wb_true + bg_true +
+                                                Eigen::Vector3f(st.norm(st.rng), st.norm(st.rng), st.norm(st.rng)) * gyr_noise_std;
+
+                IMUDataPacket imuPkt = {};
+                imuPkt.timestamp = (finiteOr(t) - dt_total + (s + 1) * dt_sub) * 1.0e6;
+                imuPkt.accX = fb_meas(0); imuPkt.accY = fb_meas(1); imuPkt.accZ = fb_meas(2);
+                imuPkt.gyrX = wb_meas(0); imuPkt.gyrY = wb_meas(1); imuPkt.gyrZ = wb_meas(2);
+                imuPkt.temperature = 25.0f;
+                imuPkt.isDataValid = true;
+
+                st.preProc.inputRawData(imuPkt);
+                ProcessedIMUData procImu = st.preProc.getProcessedData();
+                if (!procImu.isValid) continue;
+
+                const Eigen::Vector3f fb_ib = procImu.acc - st.ba_est;
+                const Eigen::Vector3f omegab_ib = procImu.gyr - st.bg_est;
+
+                const Eigen::Matrix3f cn_b_minus = st.ins.getOrientation();
+                const Eigen::Vector3f vn_minus = st.ins.getVelocity();
+
+                st.ins.updateAttitude(omegab_ib, dt_sub);
+                const Eigen::Matrix3f cn_b_plus = st.ins.getOrientation();
+
+                const Eigen::Vector3f fn_ib = st.ins.transformSpecificForce(fb_ib, cn_b_minus, cn_b_plus);
+                st.ins.updateVelocity(fn_ib, dt_sub);
+                const Eigen::Vector3f vn_plus = st.ins.getVelocity();
+                st.ins.updatePosition(vn_minus, vn_plus, dt_sub);
+
+                st.ekf.predict(cn_b_plus, fn_ib, dt_sub);
+            }
+
+            st.prev_t = finiteOr(t);
+            st.prev_lat_rad = lat_r;
+            st.prev_lon_rad = lon_r;
+            st.prev_alt_m = alt_c;
+            st.prev_v = v_cur;
+            st.prev_dcm = dcm_cur;
+
+            bool gnssAccepted = false;
+            bool hasGnssObj = false;
+            double gnss_lat_d = lat_d, gnss_lon_d = lon_d, gnss_alt = alt_c;
+            float gnss_vn = v_cur(0), gnss_ve = v_cur(1), gnss_vd = v_cur(2);
+            const float usedEph = static_cast<float>(std::max(0.4, std::min(50.0, finiteOr(eph, 2.5))));
+            const float usedEpv = static_cast<float>(std::max(0.8, std::min(80.0, finiteOr(epv, 5.0))));
+
+            // Event-driven GNSS measurement update ONLY when GNSSConstellation reports valid fixType >= 3!
+            if (hasGnss == 1 && fixType >= 3) {
+                hasGnssObj = true;
+                double rn_k = 0.0, re_k = 0.0;
+                st.ins.computeEarth(lat_r, rn_k, re_k);
+                const double cosL = std::max(std::abs(std::cos(lat_r)), 1.0e-6);
+
+                const double g_nN = static_cast<double>(st.norm(st.rng)) * usedEph * 0.7071;
+                const double g_nE = static_cast<double>(st.norm(st.rng)) * usedEph * 0.7071;
+                const double g_nH = static_cast<double>(st.norm(st.rng)) * usedEpv;
+
+                const double gnss_lat_r = lat_r + g_nN / (rn_k + alt_c);
+                const double gnss_lon_r = lon_r + g_nE / ((re_k + alt_c) * cosL);
+                gnss_alt = alt_c + g_nH;
+                gnss_lat_d = rad2deg(gnss_lat_r);
+                gnss_lon_d = rad2deg(gnss_lon_r);
+                const float vel_std = std::max(0.15f, std::min(3.0f, usedEph * 0.08f + 0.12f));
+                gnss_vn = v_cur(0) + st.norm(st.rng) * vel_std;
+                gnss_ve = v_cur(1) + st.norm(st.rng) * vel_std;
+                gnss_vd = v_cur(2) + st.norm(st.rng) * vel_std * 1.5f;
+
+                Eigen::Matrix<float, 6, 1> r_diag;
+                r_diag << usedEph * usedEph,
+                          usedEph * usedEph,
+                          usedEpv * usedEpv,
+                          vel_std * vel_std,
+                          vel_std * vel_std,
+                          (vel_std * 1.5f) * (vel_std * 1.5f);
+                st.ekf.setMeasurementNoiseDiagonal(r_diag);
+
+                double cur_L, cur_lambda, cur_h;
+                st.ins.getPosition(cur_L, cur_lambda, cur_h);
+                const Eigen::Vector3f cur_vel = st.ins.getVelocity();
+                double RN_Lb, RE_Lb;
+                st.ins.computeEarth(cur_L, RN_Lb, RE_Lb);
+
+                Eigen::Matrix<float, 6, 1> dz;
+                dz(0) = static_cast<float>((cur_L - gnss_lat_r) * (RN_Lb + cur_h));
+                dz(1) = static_cast<float>((cur_lambda - gnss_lon_r) * (RE_Lb + cur_h) * std::cos(cur_L));
+                dz(2) = static_cast<float>(-(cur_h - gnss_alt));
+                dz(3) = cur_vel(0) - gnss_vn;
+                dz(4) = cur_vel(1) - gnss_ve;
+                dz(5) = cur_vel(2) - gnss_vd;
+
+                st.ekf.correct(dz);
+
+                const Eigen::Matrix<float, 15, 1> x_err = st.ekf.getErrorState();
+                st.ins.applyErrorFeedback(x_err.segment<3>(0),
+                                          x_err.segment<3>(3),
+                                          x_err.segment<3>(6));
+                st.ba_est += x_err.segment<3>(9);
+                st.bg_est += x_err.segment<3>(12);
+                st.ekf.resetState();
+                gnssAccepted = true;
+            }
+
+            double out_L, out_lambda, out_h;
+            st.ins.getPosition(out_L, out_lambda, out_h);
+            const Eigen::Vector3f out_v = st.ins.getVelocity();
+
+            std::ostringstream os;
+            os << std::fixed
+               << "{\"ok\":true,\"gnssAccepted\":" << (gnssAccepted ? "true" : "false")
+               << ",\"ekf\":{\"t\":" << std::setprecision(3) << finiteOr(t)
+               << ",\"lat\":" << std::setprecision(7) << finiteOr(rad2deg(out_L), lat_d)
+               << ",\"lon\":" << std::setprecision(7) << finiteOr(rad2deg(out_lambda), lon_d)
+               << ",\"height\":" << std::setprecision(3) << finiteOr(out_h, alt_c)
+               << ",\"vN\":" << std::setprecision(3) << finiteOr(out_v(0))
+               << ",\"vE\":" << std::setprecision(3) << finiteOr(out_v(1))
+               << ",\"vD\":" << std::setprecision(3) << finiteOr(out_v(2)) << "},\"gnss\":";
+
+            if (hasGnssObj) {
+                os << "{\"t\":" << std::setprecision(3) << finiteOr(t)
+                   << ",\"lat\":" << std::setprecision(7) << finiteOr(gnss_lat_d, lat_d)
+                   << ",\"lon\":" << std::setprecision(7) << finiteOr(gnss_lon_d, lon_d)
+                   << ",\"height\":" << std::setprecision(3) << finiteOr(gnss_alt, alt_c)
+                   << ",\"vN\":" << std::setprecision(3) << finiteOr(gnss_vn)
+                   << ",\"vE\":" << std::setprecision(3) << finiteOr(gnss_ve)
+                   << ",\"vD\":" << std::setprecision(3) << finiteOr(gnss_vd)
+                   << ",\"eph\":" << std::setprecision(2) << finiteOr(usedEph)
+                   << ",\"epv\":" << std::setprecision(2) << finiteOr(usedEpv)
+                   << ",\"fixType\":" << fixType << "}";
+            } else {
+                os << "null";
+            }
+            os << "}\n";
+            std::cout << os.str() << std::flush;
+            continue;
+        }
+
+        emitError("Unknown live command: " + cmd);
+    }
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     try {
         if (argc < 2) {
-            emitError("Usage: ekf_bridge <dataset|mission> ...");
+            emitError("Usage: ekf_bridge <dataset|mission|live> ...");
             return 1;
         }
         const std::string mode = argv[1];
@@ -1037,6 +1343,9 @@ int main(int argc, char** argv) {
         }
         if (mode == "mission") {
             return runMissionMode();
+        }
+        if (mode == "live") {
+            return runLiveMode();
         }
         emitError("Unknown mode: " + mode);
         return 1;

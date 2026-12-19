@@ -2907,7 +2907,8 @@
     if (!window.__liveLayers || typeof window.__liveLayers.getSatelliteEcefSnapshot !== "function") return;
 
     const hudVisible = document.body.classList.contains("gnss-hud-on");
-    const isActiveConsumer = hudVisible || sim.signalRaysEnabled || sim.status === "running";
+    const ekfVisible = document.body.classList.contains("ekf-panel-on");
+    const isActiveConsumer = hudVisible || ekfVisible || sim.signalRaysEnabled || sim.status === "running";
     const minIntervalMs = sim.status === "running" ? 650 : isActiveConsumer ? 850 : 3000;
     const nowMs = performance.now();
     if (!force && nowMs - sim.gnssLastEvalMs < minIntervalMs) return;
@@ -3040,6 +3041,45 @@
       satellites: satPayload
     };
 
+    // Compute exact 3D NED velocity (vN, vE, vD) from active mission pose/timeline for live EKF coupling
+    let kinVn = 0, kinVe = 0, kinVd = 0;
+    if (hasMission) {
+      const dtV = 0.2;
+      const tA = Math.max(0, sim.elapsed - dtV);
+      const tB = Math.min(sim.totalDuration || sim.elapsed, sim.elapsed + dtV);
+      const span = tB - tA;
+      if (span > 0.05 && typeof samplePoseAt === "function") {
+        const pA = samplePoseAt(tA);
+        const pB = samplePoseAt(tB);
+        if (pA && pB) {
+          const cosL = Math.max(Math.abs(Math.cos(latDeg * DEG)), 1e-6);
+          kinVn = ((pB.lat - pA.lat) * 111132.92) / span;
+          kinVe = ((pB.lon - pA.lon) * 111319.49 * cosL) / span;
+          const hA = Number.isFinite(pA.altMsl) ? pA.altMsl : (Number(pA.altAgl) || 0);
+          const hB = Number.isFinite(pB.altMsl) ? pB.altMsl : (Number(pB.altAgl) || 0);
+          kinVd = -((hB - hA) / span);
+        }
+      } else {
+        const yawR = yawDeg * DEG;
+        kinVn = (sim.pose.speed || 0) * Math.cos(yawR);
+        kinVe = (sim.pose.speed || 0) * Math.sin(yawR);
+      }
+    }
+    const kinSnapshot = {
+      t: hasMission ? Number(sim.elapsed) || 0 : performance.now() * 0.001,
+      latDeg,
+      lonDeg,
+      altMsl,
+      vN: kinVn,
+      vE: kinVe,
+      vD: kinVd,
+      rollDeg,
+      pitchDeg,
+      yawDeg,
+      status: sim.status,
+      hasMission
+    };
+
     fetch("/api/gnss/evaluate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -3049,6 +3089,7 @@
       .then((data) => {
         sim.gnssEvalInFlight = false;
         if (data && data.ok) {
+          data.kinematics = kinSnapshot;
           sim.gnssRayHits = newHits;
           sim.gnssSolution = data;
           window.dispatchEvent(new CustomEvent("studio:gnss-solution", { detail: data }));
@@ -3964,6 +4005,7 @@
     const restarting = sim.elapsed >= sim.totalDuration - 0.05;
     if (restarting) {
       sim.elapsed = 0;
+      window.dispatchEvent(new CustomEvent("studio:ekf-reset"));
     }
     sim.status = "running";
     window.__drone3dActiveFlight = true;
@@ -4042,6 +4084,7 @@
     sim.fpvYawOffsetDeg = 0;
     sim.fpvGimbalTiltDeg = -8;
     sim.elapsed = 0;
+    window.dispatchEvent(new CustomEvent("studio:ekf-reset"));
     sim.chaseYawSmooth = null;
     sim.chaseDistM = 6.8;
     sim.chaseDistTargetM = 6.8;
@@ -4123,7 +4166,11 @@
       }
     }
 
+    const prevElapsed = sim.elapsed;
     sim.elapsed = clamped;
+    if (clamped < prevElapsed - 0.5 && !opts.scrubbing) {
+      window.dispatchEvent(new CustomEvent("studio:ekf-reset"));
+    }
     sim.lastFrameTs = 0;
     const pose = samplePoseAt(sim.elapsed);
     if (pose) {
@@ -4327,6 +4374,7 @@
     sim.status = "idle";
     sim.fpvMode = false;
     sim.elapsed = 0;
+    window.dispatchEvent(new CustomEvent("studio:ekf-reset"));
     sim.chaseYawSmooth = null;
     sim.mission = missionData;
 
