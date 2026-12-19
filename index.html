@@ -5550,7 +5550,7 @@
   const GEOCOLOR_LAYER_ID = "geocolor-earth-layer";
   const CLOUD_SOURCE_ID = "earth-clouds-src";
   const CLOUD_LAYER_ID = "earth-clouds-layer";
-  const CLOUD_ASSET_URL = "./assets/clouds_transparent.png";
+  const CLOUD_ASSET_URL = "./assets/earth_clouds_transparent.png";
   const GEOCOLOR_TILE_URL =
     "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 
@@ -5579,11 +5579,18 @@
       });
     }
 
-    // Sisipkan tepat di BAWAH batas negara, label peta, & satelit GNSS (orbit/ikon tetap di atas!)
+    // Sisipkan tepat di BAWAH batas negara, label peta, orbit, vektor angin, & satelit GNSS
     const layers = map.getStyle()?.layers || [];
     let beforeId = undefined;
     for (const l of layers) {
-      if ((l.id || "").includes("boundary") || l.type === "symbol" || (l.id || "").startsWith("gnss-")) {
+      const lid = l.id || "";
+      if (
+        lid.includes("boundary") ||
+        l.type === "symbol" ||
+        lid.startsWith("gnss-") ||
+        lid.includes("orbit") ||
+        lid.includes("wind")
+      ) {
         beforeId = l.id;
         break;
       }
@@ -5626,21 +5633,21 @@
       );
     }
 
-    // Layer Awan Tipis & Tajam (Wispy Satellite Clouds: PNG transparan 100% bening di area non-awan)
+    // Layer Awan Statis Tajam & Bersih (PNG putih 100% transparan di area non-awan)
     if (!map.getSource(CLOUD_SOURCE_ID)) {
       map.addSource(CLOUD_SOURCE_ID, {
         type: "image",
         url: CLOUD_ASSET_URL,
-        coordinates: [[-180, 85], [180, 85], [180, -85], [-180, -85]]
+        coordinates: [[-180, 85.05], [180, 85.05], [180, -85.05], [-180, -85.05]]
       });
     }
     const cloudOpacityExpr = [
       "interpolate",
       ["linear"],
       ["zoom"],
-      0, 0.30,
-      4.0, 0.24,
-      5.2, 0.0
+      0, 0.45,
+      4.5, 0.45,
+      5.8, 0.0
     ];
     if (!map.getLayer(CLOUD_LAYER_ID)) {
       map.addLayer(
@@ -5649,7 +5656,7 @@
           type: "raster",
           source: CLOUD_SOURCE_ID,
           minzoom: 0,
-          maxzoom: 5.8,
+          maxzoom: 6.2,
           paint: {
             "raster-opacity": cloudOpacityExpr,
             "raster-contrast": 0.25,
