@@ -6019,13 +6019,15 @@
             layout["text-transform"] = "none";
           }
           if (id === "water_name") {
-            paint["text-color"] = "#8fa2ac";
-            paint["text-halo-color"] = "#4a5960";
-            paint["text-halo-width"] = 0.8;
+            paint["text-color"] = "#FFFFFF";
+            paint["text-halo-color"] = "rgba(9, 14, 22, 0.88)";
+            paint["text-halo-width"] = 1.4;
+            paint["text-halo-blur"] = 0.35;
           } else {
-            paint["text-color"] = "#dfe8ec";
-            paint["text-halo-color"] = "#253136";
-            paint["text-halo-width"] = id === "highway_name_other" ? 1.5 : 1.1;
+            paint["text-color"] = "#FFFFFF";
+            paint["text-halo-color"] = "rgba(9, 14, 22, 0.92)";
+            paint["text-halo-width"] = id === "highway_name_other" ? 1.6 : 1.35;
+            paint["text-halo-blur"] = 0.35;
           }
         }
       }
@@ -6086,21 +6088,27 @@
         const pnt = l.paint || (l.paint = {});
 
         if (macroPlaceIds.has(id)) {
-          // Paksa label English-only (hapus bug teks Arab terputus / bilingual) & kurangi kepadatan orbital
+          // Paksa label English-only (hapus bug teks Arab terputus / bilingual) & gaya putih tajam ber-halo gelap (Dark & Light)
           lay["text-field"] = ["coalesce", ["get", "name:en"], ["get", "name"]];
+          lay["text-font"] = ["Noto Sans Bold"];
+          lay["text-transform"] = "none";
           lay["text-allow-overlap"] = false;
           lay["text-ignore-placement"] = false;
           lay["text-padding"] = id.includes("country") || id.includes("continent") ? 18 : 12;
+          pnt["text-color"] = "#FFFFFF";
+          pnt["text-halo-color"] = "rgba(9, 14, 22, 0.92)";
+          pnt["text-halo-width"] = id.includes("country") || id.includes("continent") ? 1.7 : 1.5;
+          pnt["text-halo-blur"] = 0.35;
           if (id.includes("country")) {
-            lay["text-size"] = ["interpolate", ["linear"], ["zoom"], 1, 9.5, 3, 11, 6, 13];
+            lay["text-size"] = ["interpolate", ["linear"], ["zoom"], 1, 10.5, 3, 12.5, 6, 14.5];
             if (id.includes("minor") || id.includes("other") || id.endsWith("_3")) {
               l.minzoom = Math.max(l.minzoom || 0, 3.8);
             }
           } else if (id.includes("city")) {
-            lay["text-size"] = ["interpolate", ["linear"], ["zoom"], 3, 9.5, 6, 11.5, 11, 13];
+            lay["text-size"] = ["interpolate", ["linear"], ["zoom"], 3, 10.0, 6, 12.0, 11, 13.5];
             l.minzoom = Math.max(l.minzoom || 0, 3.6);
           } else if (id.includes("continent")) {
-            lay["text-size"] = ["interpolate", ["linear"], ["zoom"], 1, 10, 3, 11.5];
+            lay["text-size"] = ["interpolate", ["linear"], ["zoom"], 1, 10.5, 3, 12.0];
           }
           // Sembunyikan nama kota/negara raksasa saat sudah masuk lorong gedung (z>=15)
           l.maxzoom = Math.min(l.maxzoom || 24, 15.2);
@@ -6110,6 +6118,14 @@
         // Paksa English-only juga untuk semua label symbol lainnya (water_name, poi, road, dll.)
         if (lay["text-field"] && !id.includes("shield") && !id.includes("ref")) {
           lay["text-field"] = ["coalesce", ["get", "name:en"], ["get", "name"]];
+        }
+        if (id === "water_name" || id === "water_name_ocean" || id === "water_name_sea") {
+          lay["text-font"] = ["Noto Sans Regular"];
+          lay["text-transform"] = "none";
+          pnt["text-color"] = "#FFFFFF";
+          pnt["text-halo-color"] = "rgba(9, 14, 22, 0.88)";
+          pnt["text-halo-width"] = 1.4;
+          pnt["text-halo-blur"] = 0.35;
         }
 
         // Default / Idle Home: nama jalan dan nama bangunan/tempat tampil LENGKAP & JELAS di atas gedung 3D.

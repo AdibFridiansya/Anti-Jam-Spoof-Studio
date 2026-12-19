@@ -1029,15 +1029,16 @@
           "icon-ignore-placement": true,
           "text-field": ["get", "shortName"],
           "text-font": ["Noto Sans Bold"],
-          "text-size": 9.5,
+          "text-size": 10.5,
           "text-offset": [0, 1.45],
           "text-anchor": "top",
           "text-optional": true,
         },
         paint: {
-          "text-color": state.isDark ? "#e2e8f0" : "#0f172a",
-          "text-halo-color": state.isDark ? "#0f172a" : "#ffffff",
-          "text-halo-width": 1.2,
+          "text-color": "#FFFFFF",
+          "text-halo-color": "rgba(9, 14, 22, 0.92)",
+          "text-halo-width": 1.5,
+          "text-halo-blur": 0.35,
         },
       });
     }
