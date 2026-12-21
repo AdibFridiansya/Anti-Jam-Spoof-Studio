@@ -189,12 +189,20 @@
   function updateHomeDisplay() {
     const latEl = document.getElementById("mp-home-lat");
     const lonEl = document.getElementById("mp-home-lon");
+    const setVal = (el, txt) => {
+      if (!el) return;
+      if (el.tagName === "INPUT") {
+        if (document.activeElement !== el) el.value = txt;
+      } else {
+        el.textContent = txt || "Not set";
+      }
+    };
     if (state.home) {
-      if (latEl) latEl.textContent = state.home.lat.toFixed(6);
-      if (lonEl) lonEl.textContent = state.home.lon.toFixed(6);
+      setVal(latEl, state.home.lat.toFixed(6));
+      setVal(lonEl, state.home.lon.toFixed(6));
     } else {
-      if (latEl) latEl.textContent = "Not set";
-      if (lonEl) lonEl.textContent = "Not set";
+      setVal(latEl, "");
+      setVal(lonEl, "");
     }
   }
 
@@ -590,6 +598,24 @@
     map.getSource(SRC_ARROWS)?.setData(bundle.arrows);
   }
 
+  let _envSyncTimer = 0;
+  function scheduleEnvSync(showBar = true, delayMs = 0) {
+    if (_envSyncTimer) {
+      clearTimeout(_envSyncTimer);
+      _envSyncTimer = 0;
+    }
+    const run = () => {
+      if (window.__attackMode && typeof window.__attackMode.syncMissionEnvironment === "function") {
+        window.__attackMode.syncMissionEnvironment(false, { showBar });
+      }
+    };
+    if (delayMs > 0) {
+      _envSyncTimer = setTimeout(run, delayMs);
+    } else {
+      run();
+    }
+  }
+
   function syncAll(rebuildMarkers = true) {
     const metrics = computeMetrics();
     updateHomeDisplay();
@@ -606,6 +632,9 @@
     } else {
       remove2DMapLayers(map);
       clearMarkers();
+    }
+    if (state.isMissionMode && state.waypoints.length >= 2) {
+      scheduleEnvSync(false, 1800);
     }
   }
 
@@ -667,6 +696,53 @@
       return;
     }
     const pad = is3D ? { top: 110, bottom: 90, left: 120, right: 120 } : { top: 65, bottom: 55, left: 95, right: 65 };
+    const targetMaxZoom = is3D ? 16.5 : 17;
+    const targetPitch = is3D ? 56 : 0;
+    const targetBearing = is3D ? -18 : 0;
+    if (is3D && map.getPitch() > 1) {
+      // Compute the exact same un-tilted fitBounds zoom as Mission -> Home (pitch 0)
+      // so Attack -> Home never zooms out due to MapLibre's pitched cameraForBounds.
+      const cEl = typeof map.getContainer === "function" ? map.getContainer() : null;
+      const vw = Math.max(200, (cEl ? cEl.clientWidth : window.innerWidth) - pad.left - pad.right);
+      const vh = Math.max(200, (cEl ? cEl.clientHeight : window.innerHeight) - pad.top - pad.bottom);
+      const toMerc = (lon, lat) => {
+        const s = Math.max(-0.9999, Math.min(0.9999, Math.sin((lat * Math.PI) / 180)));
+        return [
+          (lon + 180) / 360,
+          0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)
+        ];
+      };
+      const corners = [
+        toMerc(b.minLon, b.minLat),
+        toMerc(b.maxLon, b.minLat),
+        toMerc(b.maxLon, b.maxLat),
+        toMerc(b.minLon, b.maxLat)
+      ];
+      const rad = (-targetBearing * Math.PI) / 180;
+      const cosR = Math.cos(rad);
+      const sinR = Math.sin(rad);
+      let rxMin = Infinity, rxMax = -Infinity, ryMin = Infinity, ryMax = -Infinity;
+      for (const [mx, my] of corners) {
+        const rx = mx * cosR - my * sinR;
+        const ry = mx * sinR + my * cosR;
+        if (rx < rxMin) rxMin = rx;
+        if (rx > rxMax) rxMax = rx;
+        if (ry < ryMin) ryMin = ry;
+        if (ry > ryMax) ryMax = ry;
+      }
+      const dx = Math.max(1e-7, rxMax - rxMin);
+      const dy = Math.max(1e-7, ryMax - ryMin);
+      const scale = Math.min(vw / (dx * 512), vh / (dy * 512));
+      const targetZoom = Math.max(2, Math.min(18.8, Math.log2(scale)));
+      map.flyTo({
+        center: [(b.minLon + b.maxLon) * 0.5, (b.minLat + b.maxLat) * 0.5],
+        zoom: targetZoom,
+        pitch: targetPitch,
+        bearing: targetBearing,
+        duration: 950
+      });
+      return;
+    }
     map.fitBounds(
       [
         [b.minLon, b.minLat],
@@ -674,9 +750,9 @@
       ],
       {
         padding: pad,
-        maxZoom: is3D ? 16.5 : 17,
-        pitch: is3D ? 56 : 0,
-        bearing: is3D ? -18 : 0,
+        maxZoom: targetMaxZoom,
+        pitch: targetPitch,
+        bearing: targetBearing,
         duration: 950
       }
     );
@@ -708,12 +784,14 @@
       });
     });
 
-    // Set Home toggle button
+    // Set Home toggle button + direct editable Home Lat/Lon inputs
     const btnSetHome = document.getElementById("mp-btn-set-home");
     if (btnSetHome) {
+      btnSetHome.title = "Klik lalu pilih titik Home (H) di peta 2D";
       btnSetHome.addEventListener("click", () => {
         state.setHomeMode = !state.setHomeMode;
         btnSetHome.classList.toggle("active", state.setHomeMode);
+        btnSetHome.textContent = state.setHomeMode ? "Click Map..." : "Set Home";
         const hint = document.getElementById("mp-draw-hint");
         if (hint) {
           hint.innerHTML = state.setHomeMode
@@ -722,6 +800,22 @@
         }
       });
     }
+    const homeLatIn = document.getElementById("mp-home-lat");
+    const homeLonIn = document.getElementById("mp-home-lon");
+    const commitHomeInputs = () => {
+      if (!homeLatIn || !homeLonIn) return;
+      const la = Number(homeLatIn.value);
+      const lo = Number(homeLonIn.value);
+      if (!Number.isFinite(la) || !Number.isFinite(lo)) return;
+      if (la < -85 || la > 85 || lo < -180 || lo > 180) return;
+      state.home = { lat: Number(la.toFixed(7)), lon: Number(lo.toFixed(7)), alt: state.home ? state.home.alt || 0 : 0 };
+      syncAll(true);
+      if (state.map && typeof state.map.easeTo === "function") {
+        state.map.easeTo({ center: [state.home.lon, state.home.lat], duration: 500 });
+      }
+    };
+    if (homeLatIn) homeLatIn.addEventListener("change", commitHomeInputs);
+    if (homeLonIn) homeLonIn.addEventListener("change", commitHomeInputs);
 
     // Command palette buttons
     document.querySelectorAll("[data-draw-cmd]").forEach((btn) => {
@@ -868,6 +962,7 @@
             });
           }
           fitMapToMission(state.map, false);
+          scheduleEnvSync(true, 0);
           showToast(`Loaded ${state.waypoints.length} commands from ${file.name}`);
         } catch (err) {
           showToast(`Upload failed: ${err.message}`);
@@ -889,6 +984,7 @@
         if (window.__drone3d && typeof window.__drone3d.setMission === "function") {
           window.__drone3d.setMission(null);
         }
+        scheduleEnvSync(false, 0);
         showToast("Mission route cleared.");
       });
     }
@@ -917,6 +1013,10 @@
           });
         } catch (_e) {}
         state.hasSavedFor3D = true;
+        if (typeof window.__ensureMissionPlaybackVisible === "function") {
+          window.__ensureMissionPlaybackVisible();
+        }
+        scheduleEnvSync(true, 0);
         if (window.__drone3d && typeof window.__drone3d.setMission === "function") {
           window.__drone3d.setMission(payload);
         }
@@ -950,6 +1050,7 @@
             waypoints: state.waypoints
           });
         }
+        scheduleEnvSync(false, 0);
       }
     } catch (_e) {}
   }
@@ -1329,6 +1430,22 @@
     const colgroup = document.getElementById("mp-route-colgroup");
     if (!table || !colgroup) return;
     const wrap = table.parentElement;
+    const tbody = table.querySelector("tbody");
+    if (wrap && tbody) {
+      const updateRowMask = () => {
+        const s = wrap.scrollTop || 0;
+        if (s > 0.5) {
+          const m = `linear-gradient(to bottom, transparent ${s}px, #000 ${s + 6}px)`;
+          tbody.style.webkitMaskImage = m;
+          tbody.style.maskImage = m;
+        } else {
+          tbody.style.webkitMaskImage = "";
+          tbody.style.maskImage = "";
+        }
+      };
+      wrap.addEventListener("scroll", updateRowMask, { passive: true });
+      updateRowMask();
+    }
     const cols = Array.from(colgroup.querySelectorAll("col"));
     const ths = Array.from(table.querySelectorAll("thead th"));
     const defaultWidths = cols.map((c) => parseFloat(c.style.width) || 90);
@@ -1466,17 +1583,19 @@
       syncGlobalInputsFromState();
 
       map.on("click", (e) => {
-        if (!state.isMissionMode) return;
+        if (!state.isMissionMode || window.__activeViewMode !== "mission") return;
         const { lat, lng } = e.lngLat;
         if (state.setHomeMode) {
           state.home = { lat: Number(lat.toFixed(7)), lon: Number(lng.toFixed(7)), alt: 0 };
           state.setHomeMode = false;
           const btnSetHome = document.getElementById("mp-btn-set-home");
-          if (btnSetHome) btnSetHome.classList.remove("active");
+          if (btnSetHome) {
+            btnSetHome.classList.remove("active");
+            btnSetHome.textContent = "Set Home";
+          }
           const hint = document.getElementById("mp-draw-hint");
           if (hint) hint.innerHTML = `Click the 2D map to add <strong>${state.activeDrawCmd}</strong>. Drag pins to reposition.`;
           syncAll(true);
-          showToast("Home Location (H) updated.");
           return;
         }
         addWaypointAt(lat, lng);
@@ -1512,7 +1631,7 @@
 
     onStyleLoaded(map, isMissionMode) {
       state.map = map;
-      state.isMissionMode = !!isMissionMode;
+      state.isMissionMode = Boolean(isMissionMode) && window.__activeViewMode === "mission";
       if (map && map.getCanvas()) {
         map.getCanvas().style.cursor = state.isMissionMode ? "crosshair" : "";
       }
@@ -1527,6 +1646,16 @@
 
     flyToMission3D(map) {
       fitMapToMission(map || state.map, true);
+    },
+
+    flyToMission2D(map) {
+      fitMapToMission(map || state.map, false);
+    },
+
+    getMissionCenter() {
+      const b = getMissionBounds();
+      if (!b || !b.pts || b.pts.length === 0) return null;
+      return [(b.minLon + b.maxLon) * 0.5, (b.minLat + b.maxLat) * 0.5];
     },
 
     syncTo3D() {

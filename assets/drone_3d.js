@@ -1053,18 +1053,24 @@
   function rebuild3DRouteGeometry() {
     if (!sim.routeGroup) return;
     disposeWaypointLabels();
+    sim.groundRouteGroup = null;
     while (sim.routeGroup.children.length > 0) {
       const ch = sim.routeGroup.children.pop();
-      if (ch.geometry) ch.geometry.dispose();
-      if (ch.material) {
-        if (ch.material.map) ch.material.map.dispose();
-        ch.material.dispose();
-      }
+      ch.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (obj.material.map) obj.material.map.dispose();
+          obj.material.dispose();
+        }
+      });
     }
 
     if (!sim.mission || !sim.timeline || sim.timeline.length < 2) return;
     const origin = sim.timeline[0];
     const cosLat = Math.max(0.1, Math.cos(origin.lat * DEG));
+    const groundRouteGroup = new THREE.Group();
+    sim.groundRouteGroup = groundRouteGroup;
+    sim.routeGroup.add(groundRouteGroup);
 
     const pts3D = sim.timeline.map((s) => {
       const x = (s.lon - origin.lon) * 111319.49 * cosLat;
@@ -1081,16 +1087,16 @@
       }
     }
 
-    // Sleek, slim 3D elevated Signal Orange flight guide (depthTest: true so 3D buildings occlude it naturally,
+    // Bold, thick 3D elevated Safety Orange flight path (depthTest: true so 3D buildings occlude it naturally,
     // depthWrite: false so the translucent path never blocks the 1:1 drone or gimbal camera in Chase POV!)
     if (dedupPts.length >= 2) {
       const curve = new THREE.CatmullRomCurve3(dedupPts, false, "centripetal", 0.25);
       const tubularSegs = Math.max(24, Math.min(320, dedupPts.length * 2));
-      const tubeGeo = new THREE.TubeGeometry(curve, tubularSegs, 0.032, 6, false);
+      const tubeGeo = new THREE.TubeGeometry(curve, tubularSegs, 0.16, 8, false);
       const tubeMat = new THREE.MeshBasicMaterial({
-        color: 0xf16a36,
+        color: 0xff6b2b,
         transparent: true,
-        opacity: 0.48,
+        opacity: 0.92,
         depthTest: true,
         depthWrite: false
       });
@@ -1098,13 +1104,25 @@
 
       const coreGeo = new THREE.BufferGeometry().setFromPoints(dedupPts);
       const coreMat = new THREE.LineBasicMaterial({
-        color: 0xff9b63,
+        color: 0xffb085,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.85,
         depthTest: true,
         depthWrite: false
       });
       sim.routeGroup.add(new THREE.Line(coreGeo, coreMat));
+
+      // Thin Safety Orange ground projection underneath (Home 3D)
+      const groundPts = dedupPts.map((v) => new THREE.Vector3(v.x, 0.25, v.z));
+      const groundGeo = new THREE.BufferGeometry().setFromPoints(groundPts);
+      const groundMat = new THREE.LineBasicMaterial({
+        color: 0xff6b2b,
+        transparent: true,
+        opacity: 0.65,
+        depthTest: true,
+        depthWrite: false
+      });
+      groundRouteGroup.add(new THREE.Line(groundGeo, groundMat));
     }
 
     // 3D elevated waypoint beacons + auto-numbered Home 3D proximity labels (auto re-indexed!)
@@ -1144,8 +1162,8 @@
           : Math.max(0.6, frame === "Absolute" ? (Number(wp.alt) || 0) - sim.homeTerrainAsl : Number(wp.alt) || 0);
 
         // 3D floating waypoint sphere right on the elevated flight path
-        const colorHex = cmd === "TAKEOFF" ? 0x22c55e : cmd === "LAND" ? 0xef4444 : 0xff9254;
-        const nodeGeo = new THREE.SphereGeometry(0.42, 12, 10);
+        const colorHex = cmd === "TAKEOFF" ? 0x22c55e : cmd === "LAND" ? 0xef4444 : 0xff6b2b;
+        const nodeGeo = new THREE.SphereGeometry(0.38, 12, 10);
         const nodeMat = new THREE.MeshBasicMaterial({
           color: colorHex,
           depthTest: true
@@ -1157,6 +1175,20 @@
         if (y > 1.2) {
           poleCoords.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, y, z));
         }
+
+        const gDotGeo = new THREE.CircleGeometry(0.45, 14);
+        const gDotMat = new THREE.MeshBasicMaterial({
+          color: 0xff6b2b,
+          transparent: true,
+          opacity: 0.78,
+          depthTest: true,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        const gDotMesh = new THREE.Mesh(gDotGeo, gDotMat);
+        gDotMesh.rotation.x = -Math.PI / 2;
+        gDotMesh.position.set(x, 0.28, z);
+        groundRouteGroup.add(gDotMesh);
       } else if (cmd === "RETURN_TO_LAUNCH" && sim.mission.home) {
         x = (sim.mission.home.lon - origin.lon) * 111319.49 * cosLat;
         z = -(sim.mission.home.lat - origin.lat) * 111132.92;
@@ -1205,7 +1237,7 @@
       const poleMat = new THREE.LineBasicMaterial({
         color: 0xffd2ad,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.35,
         depthTest: true
       });
       sim.routeGroup.add(new THREE.LineSegments(poleGeo, poleMat));
@@ -3246,6 +3278,7 @@
           if (sim.dropBeamLine) sim.dropBeamLine.visible = false;
           if (sim.groundRing) sim.groundRing.visible = false;
           sim.routeGroup.visible = true;
+          if (sim.groundRouteGroup) sim.groundRouteGroup.visible = window.__activeViewMode !== "attack";
           if (sim.poiGroup) sim.poiGroup.visible = true;
           if (sim.signalGroup) sim.signalGroup.visible = false;
           sim.renderer.resetState();
@@ -3993,8 +4026,46 @@
     applyCameraFollow(dt);
     syncMapLabelProximity(false);
     updateTelemetryReadouts(ts, false);
+    emitDronePose(false, ts);
+
+    // During active flight, jumpTo() bypasses MapLibre moveend — refresh 3D trees every ~1.5s when zoomed >= 13.5
+    if (
+      sim.map &&
+      sim.is3DMode &&
+      typeof window.__refreshRealTrees === "function" &&
+      ts - (sim.lastTreeRefreshTs || 0) > 1500
+    ) {
+      sim.lastTreeRefreshTs = ts;
+      if (sim.map.getZoom() >= 13.5) {
+        window.__refreshRealTrees(0);
+      }
+    }
 
     sim.rafId = requestAnimationFrame(tickSim);
+  }
+
+  let _lastPoseEmitTs = 0;
+  function emitDronePose(force = false, nowTs = performance.now()) {
+    if (!force && nowTs - _lastPoseEmitTs < 180) return;
+    const p = sim.pose;
+    if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lon)) return;
+    _lastPoseEmitTs = nowTs;
+    window.dispatchEvent(
+      new CustomEvent("studio:drone-pose", {
+        detail: {
+          elapsed: sim.elapsed || 0,
+          status: sim.status || "idle",
+          lat: p.lat,
+          lon: p.lon,
+          altAgl: Number.isFinite(p.altAgl) ? p.altAgl : 50.0,
+          altMsl: Number.isFinite(p.altMsl) ? p.altMsl : 50.0,
+          speed: p.speed || 0,
+          roll: p.roll || 0,
+          pitch: p.pitch || 0,
+          yaw: p.yaw || 0,
+        },
+      })
+    );
   }
 
   function syncCameraLimits(map) {
@@ -4055,6 +4126,11 @@
     syncUI();
     syncMapLabelProximity(false);
     updateTelemetryReadouts(performance.now(), true);
+    emitDronePose(true);
+    // Pre-fetch 3D trees around launch/mission area immediately on Start
+    if (typeof window.__refreshRealTrees === "function") {
+      window.__refreshRealTrees(0);
+    }
     if (!sim.rafId) {
       sim.rafId = requestAnimationFrame(tickSim);
     }
@@ -4072,6 +4148,7 @@
     }
     syncUI();
     updateTelemetryReadouts(performance.now(), true);
+    emitDronePose(true);
     if (sim.map) sim.map.triggerRepaint();
   }
 
@@ -4110,6 +4187,7 @@
     syncMapLabelProximity(true);
     syncUI();
     updateTelemetryReadouts(performance.now(), true);
+    emitDronePose(true);
     if (sim.map) {
       // Restore neutral standard FOV (36.87°) & roll = 0 cleanly
       sim.fovCurrent = 36.87;
@@ -4181,6 +4259,7 @@
       sim.pose = pose;
       sim.chaseYawSmooth = pose.yaw;
     }
+    emitDronePose(true);
 
     if (sim.status === "running" && sim.elapsed >= sim.totalDuration - 0.01) {
       sim.status = "stopped";
@@ -4198,6 +4277,7 @@
     }
     syncUI();
     updateTelemetryReadouts(performance.now(), true);
+    emitDronePose(true);
     if (sim.map) sim.map.triggerRepaint();
     return true;
   }

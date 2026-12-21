@@ -323,6 +323,11 @@
     }
   }
 
+  function setWindLoading(loading) {
+    const sp = document.getElementById("wind-loading-spinner");
+    if (sp) sp.classList.toggle("active", Boolean(loading));
+  }
+
   function schedulePointWindFetch(map) {
     if (!map) return;
     if (state.windFetchTimer) clearTimeout(state.windFetchTimer);
@@ -331,12 +336,16 @@
       const key = `${c.lat.toFixed(2)},${c.lng.toFixed(2)}`;
       if (key === state.lastWindFetchKey) return;
       state.lastWindFetchKey = key;
+      setWindLoading(true);
       try {
         const resp = await fetch(`./api/wind/point?lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}`);
         if (!resp.ok) return;
         state.pointWind = await resp.json();
         updateLiveTelemetryPill();
-      } catch (_) {}
+      } catch (_) {
+      } finally {
+        setWindLoading(false);
+      }
     }, 650);
   }
 
@@ -781,15 +790,46 @@
     return state.satRecords.filter((s) => s.constellation === state.constellationFilter);
   }
 
+  let _satCustomImg = null;
+  let _satCustomImgPromise = null;
+  function ensureCustomSatImage() {
+    if (_satCustomImg) return Promise.resolve(_satCustomImg);
+    if (_satCustomImgPromise) return _satCustomImgPromise;
+    _satCustomImgPromise = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        _satCustomImg = img;
+        resolve(img);
+      };
+      img.onerror = () => resolve(null);
+      img.src = "./assets/satellite_icon.png?v=2";
+    });
+    return _satCustomImgPromise;
+  }
+  ensureCustomSatImage();
+
   function attachGnssLayersToMap(map) {
     if (!map) return;
 
-    // 1) Daftarkan 4 icon satelit GNSS custom
+    // 1) Daftarkan icon satelit GNSS custom (satellite_icon.png transparan dengan lampu oranye bercahaya)
     for (const [constName, colorHex] of Object.entries(CONSTELLATION_COLORS)) {
       const iconId = `sat-icon-${constName}`;
       if (!map.hasImage(iconId)) {
-        map.addImage(iconId, createSatelliteIconImage(colorHex), { pixelRatio: 2 });
+        map.addImage(iconId, _satCustomImg || createSatelliteIconImage(colorHex), { pixelRatio: 2 });
       }
+    }
+    if (!_satCustomImg) {
+      ensureCustomSatImage().then((img) => {
+        if (!img || !state.map) return;
+        for (const constName of Object.keys(CONSTELLATION_COLORS)) {
+          const iconId = `sat-icon-${constName}`;
+          if (state.map.hasImage(iconId)) {
+            state.map.removeImage(iconId);
+          }
+          state.map.addImage(iconId, img, { pixelRatio: 2 });
+        }
+        state.map.triggerRepaint();
+      });
     }
 
     // 1B) Source & layers pola radiasi / jangkauan pancaran satelit (filled 2-contour radiation zones!)
@@ -1022,15 +1062,15 @@
         source: "gnss-sats",
         layout: {
           "icon-image": ["concat", "sat-icon-", ["get", "constellation"]],
-          "icon-size": ["case", ["==", ["get", "selected"], true], 1.15, 0.78],
-          "icon-rotate": ["get", "headingDeg"],
-          "icon-rotation-alignment": "map",
+          "icon-size": ["case", ["==", ["get", "selected"], true], 0.72, 0.48],
+          "icon-rotate": 0,
+          "icon-rotation-alignment": "viewport",
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
           "text-field": ["get", "shortName"],
           "text-font": ["Noto Sans Bold"],
           "text-size": 10.5,
-          "text-offset": [0, 1.45],
+          "text-offset": [0, 1.35],
           "text-anchor": "top",
           "text-optional": true,
         },

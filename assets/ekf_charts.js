@@ -72,6 +72,7 @@
     dataDataset: null,
     hoverTime: null,
     hoverCanvas: null,
+    canvasViews: new WeakMap(),
     rafId: 0,
     chartMetas: []
   };
@@ -317,7 +318,19 @@
     };
     if (showE) scanV(eV);
     if (showG) scanV(gV);
-    const [yMin, yMax] = niceRange(minV, maxV);
+    const [baseYMin, baseYMax] = niceRange(minV, maxV);
+    const baseTMin = tMin;
+    const baseTMax = tMax;
+    let yMin = baseYMin;
+    let yMax = baseYMax;
+
+    const view = state.canvasViews.get(canvas);
+    if (view && view.active && view.type === "series") {
+      tMin = view.tMin;
+      tMax = view.tMax;
+      yMin = view.yMin;
+      yMax = view.yMax;
+    }
 
     const padL = 42, padR = 14, padT = 22, padB = 34;
     const plotW = Math.max(10, w - padL - padR);
@@ -535,7 +548,7 @@
       }
     }
 
-    return { type: "series", canvas, padL, padT, plotW, plotH, tMin, tMax };
+    return { type: "series", canvas, padL, padT, plotW, plotH, tMin, tMax, yMin, yMax, baseTMin, baseTMax, baseYMin, baseYMax };
   }
 
   function drawMap(canvas, data, primaryGroup, overlay) {
@@ -578,9 +591,18 @@
     const plotH = Math.max(10, h - padT - padB);
     const spanE = Math.max(4, maxE - minE);
     const spanN = Math.max(4, maxN - minN);
-    const scale = Math.min(plotW / (spanE * 1.28), plotH / (spanN * 1.28));
-    const midE = (minE + maxE) * 0.5;
-    const midN = (minN + maxN) * 0.5;
+    const baseScale = Math.min(plotW / (spanE * 1.28), plotH / (spanN * 1.28));
+    const baseMidE = (minE + maxE) * 0.5;
+    const baseMidN = (minN + maxN) * 0.5;
+    let scale = baseScale;
+    let midE = baseMidE;
+    let midN = baseMidN;
+    const mapView = state.canvasViews.get(canvas);
+    if (mapView && mapView.active && mapView.type === "map") {
+      scale = mapView.scale;
+      midE = mapView.midE;
+      midN = mapView.midN;
+    }
     const toX = (ev) => padL + plotW * 0.5 + (ev - midE) * scale;
     const toY = (nv) => padT + plotH * 0.5 - (nv - midN) * scale;
 
@@ -601,17 +623,33 @@
     ctx.lineTo(padL + plotW, padT + plotH);
     ctx.stroke();
 
-    // Y-axis title (North) & Origin ref
+    // Y-axis title (North) & Real-time Drone Lat/Lon (or hovered epoch)
+    const activeSeries = (primaryGroup === "ekf" && ekf.lat && ekf.lat.length > 0)
+      ? ekf
+      : ((gnss.lat && gnss.lat.length > 0) ? gnss : refSeries);
+    const activeT = activeSeries.t || [];
+    const lastIdx = activeSeries.lat.length - 1;
+    let curLat = activeSeries.lat[lastIdx];
+    let curLon = activeSeries.lon[lastIdx];
+    if (state.hoverTime !== null && state.hoverCanvas === canvas && activeT.length > 0) {
+      const hLat = interpSeriesAt(activeT, activeSeries.lat, state.hoverTime);
+      const hLon = interpSeriesAt(activeT, activeSeries.lon, state.hoverTime);
+      if (hLat !== null && hLon !== null) {
+        curLat = hLat;
+        curLon = hLon;
+      }
+    }
+
     ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.78)" : "rgba(44, 36, 30, 0.84)";
     ctx.font = '700 9px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.fillText("↑ North (m)", 10, 6);
 
-    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.54)" : "rgba(68, 54, 42, 0.72)";
-    ctx.font = '600 8.6px "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = dark ? "rgba(235, 230, 220, 0.74)" : "rgba(44, 36, 30, 0.80)";
+    ctx.font = '600 8.8px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = "right";
-    ctx.fillText(`Origin ${refLat.toFixed(4)}°, ${refLon.toFixed(4)}°`, padL + plotW, 6);
+    ctx.fillText(`${curLat.toFixed(5)}°, ${curLon.toFixed(5)}°`, padL + plotW, 6);
 
     // Y-axis (North) numeric ticks in meters
     const halfSpanN = (plotH * 0.5) / scale;
@@ -721,7 +759,7 @@
     }
     ctx.restore();
 
-    return { type: "map", canvas, mainEn, tArr, toX, toY };
+    return { type: "map", canvas, mainEn, tArr, toX, toY, padL, padT, plotW, plotH, midE, midN, scale, baseMidE, baseMidN, baseScale };
   }
 
   function updateCardSummaries() {
@@ -1007,7 +1045,133 @@
     });
 
     document.querySelectorAll(".ekf-sub-canvas").forEach((cv) => {
+      let panState = null;
+
+      cv.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const meta = state.chartMetas.find((m) => m.canvas === cv);
+        if (!meta) return;
+        const rect = cv.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const factor = Math.exp(-e.deltaY * 0.0014);
+
+        if (meta.type === "series") {
+          const baseTSpan = Math.max(1e-3, meta.baseTMax - meta.baseTMin);
+          const baseYSpan = Math.max(1e-6, meta.baseYMax - meta.baseYMin);
+          const curTSpan = Math.max(1e-6, meta.tMax - meta.tMin);
+          const curYSpan = Math.max(1e-6, meta.yMax - meta.yMin);
+          const newTSpan = Math.max(baseTSpan / 40, Math.min(baseTSpan, curTSpan / factor));
+          const newYSpan = Math.max(baseYSpan / 40, Math.min(baseYSpan, curYSpan / factor));
+
+          if (newTSpan >= baseTSpan * 0.995 && newYSpan >= baseYSpan * 0.995) {
+            state.canvasViews.delete(cv);
+            scheduleRedraw();
+            return;
+          }
+          const fx = Math.max(0, Math.min(1, (mx - meta.padL) / Math.max(1, meta.plotW)));
+          const fy = Math.max(0, Math.min(1, (my - meta.padT) / Math.max(1, meta.plotH)));
+          const tAnchor = meta.tMin + fx * curTSpan;
+          const yAnchor = meta.yMax - fy * curYSpan;
+          const newTMin = tAnchor - fx * newTSpan;
+          const newYMax = yAnchor + fy * newYSpan;
+          state.canvasViews.set(cv, {
+            active: true,
+            type: "series",
+            tMin: newTMin,
+            tMax: newTMin + newTSpan,
+            yMin: newYMax - newYSpan,
+            yMax: newYMax,
+          });
+          scheduleRedraw();
+        } else if (meta.type === "map") {
+          const minS = meta.baseScale * 0.25;
+          const maxS = meta.baseScale * 40;
+          const newScale = Math.max(minS, Math.min(maxS, meta.scale * factor));
+          const cx = meta.padL + meta.plotW * 0.5;
+          const cy = meta.padT + meta.plotH * 0.5;
+          const eAnchor = meta.midE + (mx - cx) / meta.scale;
+          const nAnchor = meta.midN - (my - cy) / meta.scale;
+          state.canvasViews.set(cv, {
+            active: true,
+            type: "map",
+            scale: newScale,
+            midE: eAnchor - (mx - cx) / newScale,
+            midN: nAnchor + (my - cy) / newScale,
+          });
+          scheduleRedraw();
+        }
+      }, { passive: false });
+
+      const onPanMove = (e) => {
+        if (!panState || e.pointerId !== panState.pid) return;
+        const dx = e.clientX - panState.lastX;
+        const dy = e.clientY - panState.lastY;
+        panState.lastX = e.clientX;
+        panState.lastY = e.clientY;
+        if (dx === 0 && dy === 0) return;
+        panState.moved = true;
+        const meta = state.chartMetas.find((m) => m.canvas === cv);
+        if (!meta) return;
+
+        if (meta.type === "series") {
+          const curTSpan = Math.max(1e-6, meta.tMax - meta.tMin);
+          const curYSpan = Math.max(1e-6, meta.yMax - meta.yMin);
+          const dt = -(dx / Math.max(1, meta.plotW)) * curTSpan;
+          const dyVal = (dy / Math.max(1, meta.plotH)) * curYSpan;
+          state.canvasViews.set(cv, {
+            active: true,
+            type: "series",
+            tMin: meta.tMin + dt,
+            tMax: meta.tMax + dt,
+            yMin: meta.yMin + dyVal,
+            yMax: meta.yMax + dyVal,
+          });
+          scheduleRedraw();
+        } else if (meta.type === "map") {
+          state.canvasViews.set(cv, {
+            active: true,
+            type: "map",
+            scale: meta.scale,
+            midE: meta.midE - dx / meta.scale,
+            midN: meta.midN + dy / meta.scale,
+          });
+          scheduleRedraw();
+        }
+      };
+
+      const onPanEnd = (e) => {
+        if (!panState || (e && e.pointerId !== undefined && e.pointerId !== panState.pid)) return;
+        panState = null;
+        cv.style.cursor = "grab";
+        window.removeEventListener("pointermove", onPanMove);
+        window.removeEventListener("pointerup", onPanEnd);
+        window.removeEventListener("pointercancel", onPanEnd);
+        window.removeEventListener("blur", onPanEnd);
+      };
+
+      cv.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        panState = { pid: e.pointerId, lastX: e.clientX, lastY: e.clientY, moved: false };
+        cv.style.cursor = "grabbing";
+        window.addEventListener("pointermove", onPanMove);
+        window.addEventListener("pointerup", onPanEnd);
+        window.addEventListener("pointercancel", onPanEnd);
+        window.addEventListener("blur", onPanEnd);
+      });
+
+      cv.addEventListener("dblclick", (e) => {
+        e.stopPropagation();
+        state.canvasViews.delete(cv);
+        scheduleRedraw();
+      });
+
       cv.addEventListener("pointermove", (e) => {
+        if (!panState) cv.style.cursor = "grab";
+        if (panState && panState.moved) return;
         const meta = state.chartMetas.find((m) => m.canvas === cv);
         if (!meta) return;
         const rect = cv.getBoundingClientRect();
@@ -1035,6 +1199,7 @@
         }
       });
       cv.addEventListener("pointerleave", () => {
+        if (!panState) cv.style.cursor = "";
         state.hoverTime = null;
         state.hoverCanvas = null;
         scheduleRedraw();

@@ -33,10 +33,13 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
+import attack_env
 import data_feeds
 import ekf_bridge_client
 import gnss_bridge_client
+import jamming_bridge_client
 import mission_io
+import trees_feed
 import leafmap.maplibregl as leafmap_ml
 import maplibre._utils as _ml_utils
 import maplibre.map as _ml_map
@@ -198,7 +201,11 @@ def build_map_html() -> str:
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
+  body.theme-dark {
+    color-scheme: dark;
+  }
   body.theme-light {
+    color-scheme: light;
     background-color: #EEF2F5 !important;
   }
   #starfield {
@@ -557,6 +564,51 @@ def build_map_html() -> str:
   .ios-switch.on::after {
     transform: translateX(18px);
   }
+  .trees-title-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .trees-spinner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    opacity: 0;
+    transform: scale(0.65);
+    pointer-events: none;
+    flex-shrink: 0;
+    transition: opacity 0.28s var(--ios-spring), transform 0.34s var(--ios-spring);
+  }
+  .trees-spinner.active {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .trees-spinner svg {
+    width: 15px;
+    height: 15px;
+    animation: treesSpinRot 2.4s linear infinite;
+    filter: drop-shadow(0 0 4px rgba(255, 107, 43, 0.42));
+  }
+  .trees-spinner circle.ts-track {
+    stroke: rgba(255, 107, 43, 0.16);
+  }
+  .trees-spinner circle.ts-arc {
+    stroke: #FF6B2B;
+    stroke-linecap: round;
+    stroke-dasharray: 1, 56;
+    stroke-dashoffset: 0;
+    animation: treesSpinDash 2.6s cubic-bezier(0.42, 0.12, 0.22, 0.94) infinite;
+  }
+  @keyframes treesSpinRot {
+    100% { transform: rotate(360deg); }
+  }
+  @keyframes treesSpinDash {
+    0% { stroke-dasharray: 2, 56; stroke-dashoffset: 0; }
+    50% { stroke-dasharray: 32, 56; stroke-dashoffset: -12; }
+    100% { stroke-dasharray: 2, 56; stroke-dashoffset: -44; }
+  }
   /* Segmented choice chips inside popover */
   .chip-group {
     margin-top: 10px;
@@ -700,23 +752,11 @@ def build_map_html() -> str:
   }
   body.mission-active #pymaplibregl,
   body.mission-active #wind-canvas {
-    width: calc(100vw - var(--mp-active-right)) !important;
-    height: calc(100vh - var(--mp-active-bottom)) !important;
+    width: 100vw !important;
+    height: 100vh !important;
     top: 0 !important;
     left: 0 !important;
-    right: var(--mp-active-right) !important;
-    bottom: var(--mp-active-bottom) !important;
-    transition: border-radius 0.22s ease;
-  }
-  body.mission-active.mp-show-right #pymaplibregl {
-    border-top-right-radius: 20px;
-    border-bottom-right-radius: 20px;
-    overflow: hidden;
-  }
-  body.mission-active.mp-show-bottom #pymaplibregl {
-    border-bottom-left-radius: 20px;
-    border-bottom-right-radius: 20px;
-    overflow: hidden;
+    border-radius: 0 !important;
   }
   #center-mode-pill {
     transition: left 0.56s cubic-bezier(0.22, 1, 0.36, 1);
@@ -819,7 +859,7 @@ def build_map_html() -> str:
     width: calc(var(--mp-sidebar-w) - 16px);
     z-index: 9995;
     border-radius: 22px;
-    background: rgba(255, 255, 255, 0.64);
+    background: rgba(255, 255, 255, 0.56);
     border: 1px solid rgba(255, 255, 255, 0.88);
     backdrop-filter: blur(28px) saturate(180%);
     -webkit-backdrop-filter: blur(28px) saturate(180%);
@@ -831,10 +871,23 @@ def build_map_html() -> str:
   }
   body.mission-active.mp-show-right #mission-sidebar {
     display: flex;
+    animation: mpGlassPop 0.44s var(--ios-spring);
+  }
+  #mission-sidebar,
+  #mission-table-dock,
+  .mp-side-header,
+  .mp-side-footer,
+  .mp-table-bar,
+  .mp-card {
+    transition: background 0.36s var(--ios-spring), border-color 0.36s var(--ios-spring), box-shadow 0.36s var(--ios-spring), color 0.36s var(--ios-spring);
+  }
+  body.mission-active.mp-show-bottom #mission-table-dock {
+    display: flex;
+    animation: mpGlassPop 0.44s var(--ios-spring);
   }
   .mp-side-header {
     padding: 14px 16px 12px;
-    background: rgba(255, 255, 255, 0.46);
+    background: rgba(255, 255, 255, 0.26);
     border-bottom: 1px solid rgba(15, 23, 42, 0.08);
     display: flex;
     align-items: center;
@@ -953,7 +1006,7 @@ def build_map_html() -> str:
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--ft-muted);
+    color: var(--ft-ink);
   }
   .mp-field-grid {
     display: grid;
@@ -1025,9 +1078,9 @@ def build_map_html() -> str:
     transition: background 0.15s ease, color 0.15s ease;
   }
   .mp-seg-btn.active {
-    background: var(--ft-orange);
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
     color: #FFFFFF;
-    box-shadow: 0 1px 4px rgba(232, 93, 42, 0.30);
+    box-shadow: 0 4px 14px rgba(255, 107, 43, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.32);
   }
   .mp-home-coords {
     display: grid;
@@ -1057,23 +1110,69 @@ def build_map_html() -> str:
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .mp-home-input {
+    width: 100%;
+    box-sizing: border-box;
+    border: none;
+    background: transparent;
+    padding: 0;
+    margin: 1px 0 0;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--ft-ink);
+    outline: none;
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  .mp-home-input:focus {
+    color: var(--ft-orange);
+  }
+  body.theme-dark .mp-home-input {
+    color: rgba(255, 255, 255, 0.94);
+  }
+  input[type="number"].mp-input,
+  input[type="number"].mp-cell-input,
+  input[type="number"].atk-input,
+  input[type="number"].mp-home-input {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  input[type="number"].mp-input::-webkit-inner-spin-button,
+  input[type="number"].mp-input::-webkit-outer-spin-button,
+  input[type="number"].mp-cell-input::-webkit-inner-spin-button,
+  input[type="number"].mp-cell-input::-webkit-outer-spin-button,
+  input[type="number"].atk-input::-webkit-inner-spin-button,
+  input[type="number"].atk-input::-webkit-outer-spin-button,
+  input[type="number"].mp-home-input::-webkit-inner-spin-button,
+  input[type="number"].mp-home-input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
   .mp-mini-btn {
     appearance: none;
-    border: 1px solid rgba(232, 93, 42, 0.30);
-    background: rgba(255, 244, 236, 0.76);
-    color: var(--ft-orange);
-    padding: 3px 9px;
-    border-radius: 8px;
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    background: rgba(255, 255, 255, 0.56);
+    color: var(--ft-ink);
+    padding: 3px 10px;
+    border-radius: 9999px;
     font-family: inherit;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background 0.28s var(--ios-spring), border-color 0.28s var(--ios-spring), color 0.28s var(--ios-spring), transform 0.28s var(--ios-spring), box-shadow 0.28s var(--ios-spring);
   }
-  .mp-mini-btn:hover,
+  .mp-mini-btn:hover {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(15, 23, 42, 0.16);
+    transform: translateY(-1px);
+  }
   .mp-mini-btn.active {
-    background: var(--ft-orange);
-    color: #FFFFFF;
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
+    border-color: rgba(255, 255, 255, 0.34) !important;
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+    color: #FFFFFF !important;
   }
   .mp-cmd-grid {
     display: grid;
@@ -1096,18 +1195,18 @@ def build_map_html() -> str:
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    transition: all 0.14s ease;
+    transition: background 0.28s var(--ios-spring), border-color 0.28s var(--ios-spring), color 0.28s var(--ios-spring), transform 0.28s var(--ios-spring), box-shadow 0.28s var(--ios-spring);
   }
   .mp-cmd-chip:hover {
-    border-color: rgba(232, 93, 42, 0.45);
-    background: rgba(255, 241, 232, 0.88);
-    color: var(--ft-orange);
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(15, 23, 42, 0.14);
+    transform: translateY(-1px);
   }
   .mp-cmd-chip.active {
-    background: linear-gradient(180deg, var(--ft-orange-hi) 0%, var(--ft-orange-lo) 100%);
-    border-color: var(--ft-orange);
-    box-shadow: 0 3px 10px rgba(232, 93, 42, 0.30);
-    color: #FFFFFF;
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
+    border-color: rgba(255, 255, 255, 0.34) !important;
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+    color: #FFFFFF !important;
   }
   .mp-hint {
     margin-top: 7px;
@@ -1119,10 +1218,8 @@ def build_map_html() -> str:
   /* Pinned Liquid Glass Action Footer inside Right Sidebar */
   .mp-side-footer {
     padding: 11px 14px 13px;
-    background: rgba(255, 255, 255, 0.48);
+    background: rgba(255, 255, 255, 0.26);
     border-top: 1px solid rgba(15, 23, 42, 0.08);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1219,7 +1316,7 @@ def build_map_html() -> str:
     height: calc(var(--mp-table-h) - 16px);
     z-index: 9994;
     border-radius: 22px;
-    background: rgba(255, 255, 255, 0.64);
+    background: rgba(255, 255, 255, 0.56);
     border: 1px solid rgba(255, 255, 255, 0.88);
     backdrop-filter: blur(28px) saturate(180%);
     -webkit-backdrop-filter: blur(28px) saturate(180%);
@@ -1228,8 +1325,162 @@ def build_map_html() -> str:
     flex-direction: column;
     overflow: hidden;
   }
-  body.mission-active.mp-show-bottom #mission-table-dock {
-    display: flex;
+  body.theme-dark #mp-route-table .mp-cell-select option {
+    background: #16181E;
+    color: #F3F4F6;
+  }
+  /* =========================================================================
+     MISSION MODE DARK THEME MIRROR TWIN (Apple iOS Smoked Liquid Glass)
+     ========================================================================= */
+  body.mission-active.theme-dark {
+    background-color: #0E1117;
+  }
+  body.theme-dark #mission-sidebar,
+  body.theme-dark #mission-table-dock,
+  body.theme-dark #mp-panel-menu,
+  body.theme-dark #mp-panel-btn {
+    background: rgba(16, 18, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(28px) saturate(125%);
+    -webkit-backdrop-filter: blur(28px) saturate(125%);
+    box-shadow: 0 26px 56px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  body.theme-dark #mp-panel-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+  body.theme-dark #mp-panel-btn.open {
+    background: rgba(26, 30, 38, 0.84);
+    border-color: rgba(255, 107, 43, 0.52);
+    color: #FF8A54;
+  }
+  body.theme-dark .mp-side-header,
+  body.theme-dark .mp-side-footer,
+  body.theme-dark .mp-table-bar {
+    background: rgba(255, 255, 255, 0.035);
+    border-color: rgba(255, 255, 255, 0.10);
+  }
+  body.theme-dark .mp-side-title,
+  body.theme-dark .mp-table-heading,
+  body.theme-dark .mp-home-stat strong,
+  body.theme-dark .mp-pm-label,
+  body.theme-dark .mp-summary-chips b {
+    color: rgba(255, 255, 255, 0.94);
+  }
+  body.theme-dark .mp-card-title {
+    color: #F8F7F4;
+  }
+  body.theme-dark .mp-field label,
+  body.theme-dark .mp-hint,
+  body.theme-dark .mp-home-stat span,
+  body.theme-dark .mp-pm-head,
+  body.theme-dark .mp-pm-sub,
+  body.theme-dark .mp-summary-chips,
+  body.theme-dark .mp-cell-muted {
+    color: rgba(235, 230, 220, 0.58);
+  }
+  body.theme-dark .mp-card {
+    background: rgba(255, 255, 255, 0.048);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  }
+  body.theme-dark .mp-input,
+  body.theme-dark .mp-home-stat,
+  body.theme-dark .mp-seg-toggle,
+  body.theme-dark .mp-cmd-chip,
+  body.theme-dark .mp-btn-secondary,
+  body.theme-dark .mp-cell-select {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  body.theme-dark .mp-input:focus,
+  body.theme-dark .mp-cell-input:focus,
+  body.theme-dark .mp-cell-select:focus {
+    background: rgba(15, 23, 42, 0.78);
+    border-color: #FF6B2B;
+    color: #FFFFFF;
+  }
+  body.theme-dark .mp-cell-input:hover,
+  body.theme-dark .mp-cell-select:hover,
+  body.theme-dark .mp-btn-secondary:hover,
+  body.theme-dark .mp-cmd-chip:hover,
+  body.theme-dark .mp-mini-btn:hover,
+  body.theme-dark .mp-seg-btn:not(.active):hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+  }
+  body.theme-dark .mp-cmd-chip.active,
+  body.theme-dark .mp-mini-btn.active {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
+    border-color: rgba(255, 255, 255, 0.34) !important;
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+    color: #FFFFFF !important;
+  }
+  body.theme-dark .mp-seg-btn {
+    color: rgba(235, 230, 220, 0.64);
+  }
+  body.theme-dark .mp-seg-btn.active {
+    color: #FFFFFF;
+  }
+  body.theme-dark .mp-mini-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.88);
+  }
+  body.theme-dark .mp-btn-danger {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.34);
+    color: #FCA5A5;
+  }
+  body.theme-dark .mp-pm-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  body.theme-dark .mp-pm-check {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+  body.theme-dark #mp-route-table thead th {
+    background: rgba(255, 255, 255, 0.035);
+    color: rgba(235, 230, 220, 0.62);
+    border-bottom-color: rgba(255, 255, 255, 0.10);
+  }
+  body.theme-dark #mp-route-table tbody tr {
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+  }
+  body.theme-dark #mp-route-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  body.theme-dark #mp-route-table tbody tr.selected {
+    background: rgba(255, 255, 255, 0.10);
+  }
+  body.theme-dark .mp-cell-input {
+    color: rgba(255, 255, 255, 0.92);
+  }
+  body.theme-dark .mp-seq-badge {
+    background: rgba(255, 255, 255, 0.10);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  body.theme-dark .mp-col-resizer::after {
+    background: rgba(255, 255, 255, 0.16);
+  }
+  body.theme-dark .mp-side-scroll::-webkit-scrollbar-thumb,
+  body.theme-dark .mp-table-wrap::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.20);
+  }
+  body.theme-dark .mp-act-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.88);
+  }
+  body.theme-dark .mp-act-btn:hover,
+  body.theme-dark .mp-act-btn.del:hover {
+    background: rgba(255, 255, 255, 0.20);
+    border-color: rgba(255, 255, 255, 0.36);
+    color: #FFFFFF;
   }
 
   /* iPhone Liquid Glass "Panel" Switcher anchored to bottom-right of active 2D map viewport */
@@ -1408,10 +1659,8 @@ def build_map_html() -> str:
   }
   .mp-table-bar {
     padding: 8px 14px;
-    background: rgba(255, 255, 255, 0.48);
+    background: rgba(255, 255, 255, 0.26);
     border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-    backdrop-filter: blur(18px) saturate(180%);
-    -webkit-backdrop-filter: blur(18px) saturate(180%);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1465,9 +1714,7 @@ def build_map_html() -> str:
     position: sticky;
     top: 0;
     z-index: 2;
-    background: rgba(255, 255, 255, 0.78);
-    backdrop-filter: blur(14px) saturate(170%);
-    -webkit-backdrop-filter: blur(14px) saturate(170%);
+    background: rgba(255, 255, 255, 0.26);
     color: var(--ft-muted);
     font-size: 10.5px;
     font-weight: 700;
@@ -1516,7 +1763,7 @@ def build_map_html() -> str:
     background: rgba(255, 255, 255, 0.56);
   }
   #mp-route-table tbody tr.selected {
-    background: rgba(241, 106, 54, 0.13);
+    background: rgba(255, 255, 255, 0.72);
   }
   #mp-route-table td {
     padding: 4px 6px;
@@ -1627,15 +1874,11 @@ def build_map_html() -> str:
     justify-content: center;
     transition: all 0.12s ease;
   }
-  .mp-act-btn:hover {
-    background: var(--ft-orange-soft);
-    border-color: rgba(232, 93, 42, 0.45);
-    color: var(--ft-orange);
-  }
+  .mp-act-btn:hover,
   .mp-act-btn.del:hover {
-    background: #FEE2E2;
-    border-color: rgba(220, 38, 38, 0.45);
-    color: #B91C1C;
+    background: rgba(255, 255, 255, 0.92);
+    border-color: rgba(15, 23, 42, 0.20);
+    color: #1F2937;
   }
   .mp-empty-state {
     padding: 36px 20px;
@@ -1900,11 +2143,15 @@ def build_map_html() -> str:
     transition: none !important;
   }
   body.home-card-interacting,
-  body.home-card-interacting * {
+  body.home-card-interacting *,
+  body.atk-card-interacting,
+  body.atk-card-interacting * {
     user-select: none !important;
   }
   body.home-card-interacting #pymaplibregl,
-  body.home-card-interacting #wind-canvas {
+  body.home-card-interacting #wind-canvas,
+  body.atk-card-interacting #pymaplibregl,
+  body.atk-card-interacting #wind-canvas {
     pointer-events: none !important;
   }
   body.mission-active #home-panel-wrap,
@@ -2936,6 +3183,7 @@ def build_map_html() -> str:
     border-bottom-color: rgba(255, 255, 255, 0.09);
   }
   body.theme-dark:not(.mission-active) .home-side-title,
+  body.theme-dark:not(.mission-active) .home-card-title,
   body.theme-dark:not(.mission-active) .home-ctrl-lbl,
   body.theme-dark:not(.mission-active) .gnss-dop-val,
   body.theme-dark:not(.mission-active) .gnss-stat-row strong,
@@ -2961,7 +3209,6 @@ def build_map_html() -> str:
     border-radius: 18px;
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.09);
   }
-  body.theme-dark:not(.mission-active) .home-card-title,
   body.theme-dark:not(.mission-active) .home-ctrl-sub,
   body.theme-dark:not(.mission-active) .gnss-dop-lbl,
   body.theme-dark:not(.mission-active) .gnss-hud-stats,
@@ -2994,7 +3241,12 @@ def build_map_html() -> str:
     border-color: rgba(255, 255, 255, 0.10);
     color: #F8F7F4;
   }
-  body.theme-dark:not(.mission-active) .gnss-fix-badge,
+  body.theme-dark:not(.mission-active) .gnss-fix-badge:not(.nofix) {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    border-color: rgba(255, 255, 255, 0.34);
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(255, 107, 43, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  }
   body.theme-dark:not(.mission-active) .ekf-status-chip {
     background: rgba(241, 106, 54, 0.18);
     border-color: rgba(241, 106, 54, 0.40);
@@ -3057,6 +3309,1285 @@ def build_map_html() -> str:
   }
 
   /* =========================================================================
+     ATTACK MODE (3D/2D Map + Radio Horizon Lock + 0-100% Environment Sync)
+     ========================================================================= */
+  body.attack-active #home-panel-wrap,
+  body.attack-active #home-sidebar,
+  body.attack-active #home-resize-sidebar,
+  body.attack-active #mission-sidebar,
+  body.attack-active #mission-table-dock,
+  body.attack-active #mp-panel-wrap,
+  body.attack-active #mp-resize-sidebar,
+  body.attack-active #mp-resize-table,
+  body.attack-active #side-glass-dock,
+  body.attack-active #dock-popover {
+    display: none !important;
+  }
+  body.attack-active #pymaplibregl,
+  body.attack-active #wind-canvas {
+    width: 100vw !important;
+    height: 100vh !important;
+    right: 0 !important;
+    border-radius: 0 !important;
+  }
+  #attack-sidebar {
+    display: none;
+    box-sizing: border-box;
+    position: fixed;
+    top: 78px;
+    right: 16px;
+    width: 340px;
+    min-width: 280px;
+    max-width: 640px;
+    height: calc(100vh - 102px);
+    min-height: 260px;
+    max-height: calc(100vh - 94px);
+    overflow: hidden;
+    z-index: 9995;
+    border-radius: 24px;
+    padding: 0;
+    flex-direction: column;
+    gap: 0;
+    user-select: none;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    transition: background 0.36s var(--ios-spring), border-color 0.36s var(--ios-spring), box-shadow 0.36s var(--ios-spring);
+  }
+  body.app-entered.attack-active #attack-sidebar {
+    display: flex;
+    animation: mpGlassPop 0.44s var(--ios-spring);
+  }
+  #mode-transition-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 9990;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    transition: opacity 0.58s var(--ios-spring);
+    will-change: opacity;
+  }
+  #mode-transition-veil.active {
+    opacity: 1;
+    transition: opacity 0.28s cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  body.theme-dark #mode-transition-veil {
+    background: radial-gradient(circle at 50% 45%, rgba(16, 20, 28, 0.82) 0%, rgba(10, 13, 18, 0.92) 100%);
+  }
+  body.theme-light #mode-transition-veil {
+    background: radial-gradient(circle at 50% 45%, rgba(238, 242, 245, 0.82) 0%, rgba(226, 232, 240, 0.92) 100%);
+  }
+  body.theme-dark #attack-sidebar {
+    background: rgba(16, 18, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(28px) saturate(135%);
+    -webkit-backdrop-filter: blur(28px) saturate(135%);
+    box-shadow: 0 26px 56px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  body.theme-light #attack-sidebar {
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    box-shadow: 0 22px 48px rgba(15, 23, 42, 0.11), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+    color: #1F2937;
+  }
+  .atk-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 16px 12px;
+    flex-shrink: 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  }
+  body.theme-dark .atk-head {
+    border-bottom-color: rgba(255, 255, 255, 0.10);
+  }
+  .atk-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .atk-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #FF6B2B;
+    box-shadow: 0 0 10px rgba(255, 107, 43, 0.72);
+  }
+  .atk-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    background: rgba(255, 107, 43, 0.14);
+    border: 1px solid rgba(255, 107, 43, 0.34);
+    color: #FF6B2B;
+    font-variant-numeric: tabular-nums;
+  }
+  .atk-card {
+    border-radius: 18px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: background 0.32s var(--ios-spring), border-color 0.32s var(--ios-spring), box-shadow 0.32s var(--ios-spring);
+  }
+  body.theme-dark .atk-card {
+    background: rgba(255, 255, 255, 0.048);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  }
+  body.theme-light .atk-card {
+    background: rgba(255, 255, 255, 0.54);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06), inset 0 1.5px 1px rgba(255, 255, 255, 0.94);
+  }
+  .atk-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 2px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .atk-card-head:active {
+    cursor: grabbing;
+  }
+  .atk-card-head:hover .mp-drag-grip {
+    color: var(--ft-orange);
+  }
+  .atk-card-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .atk-card.atk-floating {
+    position: fixed !important;
+    z-index: 10050 !important;
+    margin: 0 !important;
+    pointer-events: none !important;
+    border-color: rgba(255, 107, 43, 0.58) !important;
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.34), 0 6px 16px rgba(255, 107, 43, 0.16) !important;
+    backdrop-filter: blur(16px) saturate(155%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(155%) !important;
+    transform: scale(1.025) rotate(0.4deg);
+    transition: box-shadow 0.36s var(--ios-spring), border-color 0.34s var(--ios-spring), transform 0.38s var(--ios-spring), width 0.44s var(--ios-spring);
+  }
+  .atk-card.atk-settling {
+    transition: left 0.46s var(--ios-spring), top 0.46s var(--ios-spring), width 0.46s var(--ios-spring), height 0.46s var(--ios-spring), transform 0.46s var(--ios-spring), box-shadow 0.42s var(--ios-spring) !important;
+    transform: scale(1) rotate(0deg) !important;
+  }
+  .atk-card-placeholder {
+    border-radius: 18px;
+    border: 1.5px dashed rgba(255, 107, 43, 0.52);
+    background: rgba(255, 107, 43, 0.08);
+    box-sizing: border-box;
+    flex-shrink: 0;
+    transition: height 0.40s var(--ios-spring);
+  }
+  .atk-card.is-detached {
+    position: fixed;
+    z-index: 9996;
+    margin: 0;
+    max-height: calc(100vh - 88px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    backdrop-filter: blur(28px) saturate(165%);
+    -webkit-backdrop-filter: blur(28px) saturate(165%);
+    transition: border-color 0.34s var(--ios-spring), box-shadow 0.34s var(--ios-spring);
+    will-change: transform, left, top;
+  }
+  body.theme-dark .atk-card.is-detached {
+    background: rgba(16, 18, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  body.theme-light .atk-card.is-detached {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.94);
+    box-shadow: 0 20px 48px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    color: #1F2937;
+  }
+  body:not(.attack-active) .atk-card.is-detached {
+    display: none !important;
+  }
+  .atk-card.is-detached::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  .atk-card.is-detached::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 10px 0;
+  }
+  .atk-card.is-detached::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.36);
+    border-radius: 9999px;
+  }
+  .atk-card.is-detached::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 107, 43, 0.72);
+  }
+  .atk-card.is-detached::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  body.theme-dark .atk-card.is-detached::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.22);
+  }
+  body.theme-light .atk-card.is-detached::-webkit-scrollbar-thumb {
+    background: rgba(15, 23, 42, 0.18);
+  }
+  .atk-card.is-detached.atk-chart-card {
+    display: flex;
+    flex-direction: column;
+  }
+  .atk-card.is-detached.atk-chart-card .atk-chart-wrap {
+    flex: 1;
+    min-height: 160px;
+    height: auto;
+  }
+  #atk-dock-dropzone {
+    position: fixed;
+    top: 78px;
+    right: 16px;
+    width: 340px;
+    height: calc(100vh - 102px);
+    border-radius: 24px;
+    border: 1.5px dashed rgba(255, 107, 43, 0.62);
+    background: rgba(255, 107, 43, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 18px 46px rgba(255, 107, 43, 0.12), inset 0 0 28px rgba(255, 107, 43, 0.08);
+    z-index: 9997;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transform: translateX(14px) scale(0.975);
+    transition: opacity 0.38s var(--ios-spring), transform 0.44s var(--ios-spring);
+  }
+  #atk-dock-dropzone.visible {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  #atk-dock-dropzone span {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #FF6B2B;
+    background: rgba(16, 18, 22, 0.72);
+    border: 1px solid rgba(255, 107, 43, 0.35);
+    padding: 6px 12px;
+    border-radius: 999px;
+  }
+  body.theme-light #atk-dock-dropzone span {
+    background: rgba(255, 255, 255, 0.88);
+  }
+  .atk-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ft-ink);
+  }
+  body.theme-dark .atk-lbl {
+    color: #F8F7F4;
+  }
+  .atk-kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  }
+  body.theme-dark .atk-kv {
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+  }
+  .atk-kv:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+  .atk-kv span:first-child {
+    color: #64748B;
+  }
+  body.theme-dark .atk-kv span:first-child {
+    color: rgba(235, 230, 220, 0.60);
+  }
+  .atk-kv strong {
+    font-weight: 700;
+  }
+  .atk-resync-btn {
+    appearance: none;
+    height: 34px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.24s var(--ios-spring), filter 0.24s ease, box-shadow 0.24s var(--ios-spring);
+  }
+  .atk-resync-btn:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 22px rgba(255, 107, 43, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  }
+  .atk-resync-btn:active {
+    transform: scale(0.98);
+  }
+  .atk-btn-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .atk-btn-place {
+    appearance: none;
+    height: 32px;
+    border-radius: 11px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    background: rgba(255, 255, 255, 0.56);
+    color: inherit;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.28s var(--ios-spring), border-color 0.28s var(--ios-spring), color 0.28s var(--ios-spring), transform 0.28s var(--ios-spring), box-shadow 0.28s var(--ios-spring);
+  }
+  body.theme-dark .atk-btn-place {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.88);
+  }
+  .atk-btn-place:not(.active):hover {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(15, 23, 42, 0.16);
+    transform: translateY(-1px);
+  }
+  body.theme-dark .atk-btn-place:not(.active):hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+  }
+  .atk-btn-place.active,
+  body.theme-dark .atk-btn-place.active,
+  body.theme-light .atk-btn-place.active {
+    border-color: rgba(255, 255, 255, 0.34) !important;
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+    color: #FFFFFF !important;
+  }
+  .atk-btn-sec {
+    appearance: none;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 11px;
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    background: rgba(255, 255, 255, 0.56);
+    color: inherit;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.28s var(--ios-spring), border-color 0.28s var(--ios-spring), color 0.28s var(--ios-spring), transform 0.28s var(--ios-spring);
+  }
+  body.theme-dark .atk-btn-sec {
+    border-color: rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.88);
+  }
+  .atk-btn-sec:hover {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(15, 23, 42, 0.16);
+    transform: translateY(-1px);
+  }
+  body.theme-dark .atk-btn-sec:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+  }
+  .atk-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .atk-field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .atk-field label {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #64748B;
+  }
+  body.theme-dark .atk-field label {
+    color: rgba(235, 230, 220, 0.62);
+  }
+  .atk-select, .atk-input {
+    width: 100%;
+    box-sizing: border-box;
+    height: 30px;
+    border-radius: 9px;
+    padding: 0 8px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    outline: none;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    background: rgba(255, 255, 255, 0.72);
+    color: #1F2937;
+  }
+  body.theme-dark .atk-select, body.theme-dark .atk-input {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.94);
+  }
+  body.theme-dark .atk-select option {
+    background: #16181E;
+    color: #F3F4F6;
+  }
+  .atk-select:focus, .atk-input:focus {
+    border-color: #FF6B2B;
+    box-shadow: 0 0 0 2.5px rgba(255, 107, 43, 0.18);
+  }
+  select.atk-select.atk-select-native-hidden {
+    position: absolute !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  .atk-select-trigger {
+    width: 100%;
+    box-sizing: border-box;
+    height: 30px;
+    border-radius: 9px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+    text-align: left;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    background: rgba(255, 255, 255, 0.72);
+    color: #1F2937;
+    transition: border-color 0.28s var(--ios-spring), background 0.28s var(--ios-spring), box-shadow 0.28s var(--ios-spring);
+  }
+  body.theme-dark .atk-select-trigger {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.94);
+  }
+  .atk-select-trigger:hover {
+    border-color: rgba(15, 23, 42, 0.22);
+    background: rgba(255, 255, 255, 0.86);
+  }
+  body.theme-dark .atk-select-trigger:hover {
+    border-color: rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.10);
+  }
+  .atk-select-trigger.open,
+  .atk-select-trigger:focus-visible {
+    border-color: #FF6B2B;
+    box-shadow: 0 0 0 2.5px rgba(255, 107, 43, 0.18);
+  }
+  .atk-select-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+  }
+  .atk-select-chev {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    opacity: 0.72;
+    transition: transform 0.34s var(--ios-spring), opacity 0.24s ease;
+  }
+  .atk-select-trigger.open .atk-select-chev {
+    transform: rotate(180deg);
+    opacity: 1;
+    color: #FF6B2B;
+  }
+  .atk-select-menu {
+    position: fixed;
+    z-index: 10080;
+    box-sizing: border-box;
+    padding: 5px;
+    border-radius: 14px;
+    max-height: 152px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-6px) scale(0.97);
+    transform-origin: top center;
+    transition: opacity 0.22s var(--ios-spring), transform 0.32s var(--ios-spring);
+  }
+  .atk-select-menu.open-up {
+    transform: translateY(6px) scale(0.97);
+    transform-origin: bottom center;
+  }
+  .atk-select-menu.open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+  }
+  body.theme-dark .atk-select-menu {
+    background: rgba(16, 18, 22, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 24px 52px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  body.theme-light .atk-select-menu {
+    background: rgba(255, 255, 255, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.94);
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.16), inset 0 1.5px 1px rgba(255, 255, 255, 0.98);
+    color: #1F2937;
+  }
+  .atk-select-menu::-webkit-scrollbar {
+    width: 5px;
+  }
+  .atk-select-menu::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 6px 0;
+  }
+  .atk-select-menu::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.36);
+    border-radius: 9999px;
+  }
+  body.theme-dark .atk-select-menu::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.22);
+  }
+  .atk-select-option {
+    width: 100%;
+    box-sizing: border-box;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 7px 9px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.18s ease, color 0.18s ease, transform 0.18s var(--ios-spring);
+  }
+  body.theme-dark .atk-select-option:hover {
+    background: rgba(255, 255, 255, 0.09);
+  }
+  body.theme-light .atk-select-option:hover {
+    background: rgba(15, 23, 42, 0.06);
+  }
+  .atk-select-option.is-selected {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.34) !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 6px 16px rgba(255, 107, 43, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  }
+  body.theme-dark .atk-select-option.is-selected {
+    color: #FFFFFF !important;
+  }
+  .atk-select-check {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    opacity: 0;
+    transform: scale(0.7);
+    transition: opacity 0.18s ease, transform 0.24s var(--ios-spring);
+  }
+  .atk-select-option.is-selected .atk-select-check {
+    opacity: 1;
+    transform: scale(1);
+  }
+  /* Collapsible Left-Side Jammer Catalog Panel */
+  #attack-catalog-panel {
+    display: none;
+    position: fixed;
+    top: 78px;
+    left: 74px;
+    width: 248px;
+    max-height: calc(100vh - 102px);
+    z-index: 9994;
+    border-radius: 22px;
+    padding: 0;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    backdrop-filter: blur(28px) saturate(150%);
+    -webkit-backdrop-filter: blur(28px) saturate(150%);
+    transition: transform 0.42s var(--ios-spring), opacity 0.32s var(--ios-spring);
+  }
+  body.app-entered.attack-active #attack-catalog-panel {
+    display: flex;
+    animation: mpGlassPop 0.42s var(--ios-spring);
+  }
+  #attack-catalog-panel.collapsed {
+    transform: translateX(calc(-100% - 90px));
+    opacity: 0;
+    pointer-events: none;
+  }
+  body.theme-dark #attack-catalog-panel {
+    background: rgba(16, 18, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 24px 52px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  body.theme-light #attack-catalog-panel {
+    background: rgba(255, 255, 255, 0.64);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    box-shadow: 0 22px 48px rgba(15, 23, 42, 0.12), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+    color: #1F2937;
+  }
+  .atk-cat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 14px 10px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    flex-shrink: 0;
+  }
+  body.theme-dark .atk-cat-head {
+    border-bottom-color: rgba(255, 255, 255, 0.09);
+  }
+  .atk-cat-title {
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ft-ink);
+  }
+  body.theme-dark .atk-cat-title {
+    color: #F8F7F4;
+  }
+  .atk-cat-sub {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #64748B;
+    margin-top: 2px;
+  }
+  body.theme-dark .atk-cat-sub {
+    color: rgba(235, 230, 220, 0.52);
+  }
+  .atk-cat-collapse-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    background: rgba(255, 255, 255, 0.6);
+    color: #1F2937;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.24s var(--ios-spring), background 0.24s ease;
+  }
+  body.theme-dark .atk-cat-collapse-btn {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.08);
+    color: #F8F7F4;
+  }
+  .atk-cat-collapse-btn:hover {
+    transform: scale(1.06);
+  }
+  .atk-cat-list {
+    padding: 10px 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .atk-cat-list::-webkit-scrollbar {
+    width: 5px;
+  }
+  .atk-cat-list::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.34);
+    border-radius: 9999px;
+  }
+  body.theme-dark .atk-cat-list::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  .atk-cat-card {
+    appearance: none;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+    border-radius: 15px;
+    padding: 10px 11px;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.28s var(--ios-spring), border-color 0.28s var(--ios-spring), box-shadow 0.28s var(--ios-spring), transform 0.28s var(--ios-spring);
+  }
+  body.theme-dark .atk-cat-card {
+    background: rgba(255, 255, 255, 0.048);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  body.theme-light .atk-cat-card {
+    background: rgba(255, 255, 255, 0.56);
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    color: #1F2937;
+  }
+  .atk-cat-card:hover {
+    transform: translateY(-1px);
+    border-color: rgba(255, 107, 43, 0.48);
+  }
+  .atk-cat-card.active {
+    border-color: #FF6B2B;
+    background: rgba(255, 107, 43, 0.14);
+    box-shadow: 0 8px 22px rgba(255, 107, 43, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  .atk-cat-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .atk-cat-name {
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .atk-cat-active-pill {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    opacity: 0;
+    transform: scale(0.85);
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(255, 107, 43, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+    transition: opacity 0.24s ease, transform 0.28s var(--ios-spring);
+  }
+  .atk-cat-card.active .atk-cat-active-pill {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .atk-cat-spec {
+    font-size: 10px;
+    font-weight: 600;
+    color: #64748B;
+    font-variant-numeric: tabular-nums;
+  }
+  body.theme-dark .atk-cat-spec {
+    color: rgba(235, 230, 220, 0.62);
+  }
+  .atk-cat-art {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    height: 36px;
+    opacity: 0.85;
+  }
+  .atk-cat-art svg {
+    height: 34px;
+    width: auto;
+  }
+  .atk-cat-custom-btn {
+    appearance: none;
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px dashed rgba(148, 163, 184, 0.42);
+    background: transparent;
+    color: inherit;
+    text-align: center;
+    transition: border-color 0.24s ease, background 0.24s ease, color 0.24s ease;
+  }
+  .atk-cat-custom-btn:hover {
+    border-color: #FF6B2B;
+    background: rgba(255, 107, 43, 0.08);
+  }
+  .atk-cat-custom-btn.active {
+    border-style: solid;
+    border-color: rgba(255, 255, 255, 0.34);
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    color: #FFFFFF;
+    box-shadow: 0 6px 16px rgba(255, 107, 43, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  }
+  #attack-catalog-reopen {
+    display: none;
+    position: fixed;
+    top: 84px;
+    left: 74px;
+    z-index: 9993;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    align-items: center;
+    gap: 6px;
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    transition: transform 0.28s var(--ios-spring), opacity 0.24s ease;
+  }
+  body.app-entered.attack-active #attack-catalog-reopen.visible {
+    display: inline-flex;
+  }
+  body.theme-dark #attack-catalog-reopen {
+    background: rgba(16, 18, 22, 0.76);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #F8F7F4;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  }
+  body.theme-light #attack-catalog-reopen {
+    background: rgba(255, 255, 255, 0.74);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    color: #1F2937;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);
+  }
+  /* Floating Glass Aiming HUD next to Playback Bar */
+  #attack-aim-hud {
+    display: none;
+    position: fixed;
+    bottom: 24px;
+    left: calc(50% + 210px);
+    z-index: 9996;
+    border-radius: 18px;
+    padding: 8px 12px;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    backdrop-filter: blur(24px) saturate(175%);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    transition: opacity 0.28s var(--ios-spring), transform 0.34s var(--ios-spring);
+  }
+  body.app-entered.attack-active.attack-jammer-placed #attack-aim-hud {
+    display: flex;
+    animation: simBarRise 0.48s var(--ios-spring);
+  }
+  body.theme-dark #attack-aim-hud {
+    background: rgba(16, 18, 22, 0.76);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    color: #F8F7F4;
+  }
+  body.theme-light #attack-aim-hud {
+    background: rgba(255, 255, 255, 0.74);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    color: #1F2937;
+  }
+  .atk-aim-keys {
+    display: grid;
+    grid-template-columns: repeat(3, 18px);
+    grid-template-rows: repeat(2, 16px);
+    gap: 2px;
+  }
+  .atk-aim-key {
+    width: 18px;
+    height: 16px;
+    border-radius: 5px;
+    font-size: 9px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(148, 163, 184, 0.18);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    transition: background 0.12s ease, color 0.12s ease, transform 0.12s ease;
+  }
+  .atk-aim-key.up { grid-column: 2; grid-row: 1; }
+  .atk-aim-key.left { grid-column: 1; grid-row: 2; }
+  .atk-aim-key.down { grid-column: 2; grid-row: 2; }
+  .atk-aim-key.right { grid-column: 3; grid-row: 2; }
+  .atk-aim-key.pressed {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: #FFFFFF;
+    transform: scale(0.94);
+  }
+  .atk-aim-metrics {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .atk-aim-metrics span {
+    color: #64748B;
+    font-weight: 600;
+    margin-right: 3px;
+  }
+  body.theme-dark .atk-aim-metrics span {
+    color: rgba(235, 230, 220, 0.56);
+  }
+  .atk-aim-status {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    padding: 4px 9px;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+  .atk-aim-status.in-beam {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(255, 107, 43, 0.38);
+  }
+  .atk-aim-status.off-beam {
+    background: rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    color: #94A3B8;
+  }
+  #attack-sidebar .chip-btn {
+    transition: background 0.28s var(--ios-spring), border-color 0.28s var(--ios-spring), color 0.28s var(--ios-spring), transform 0.28s var(--ios-spring), box-shadow 0.28s var(--ios-spring);
+  }
+  body.theme-dark #attack-sidebar .chip-btn:not(.active):hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+    transform: translateY(-1px);
+  }
+  body.theme-light #attack-sidebar .chip-btn:not(.active):hover {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(15, 23, 42, 0.16);
+    transform: translateY(-1px);
+  }
+  #attack-sidebar .chip-btn.active {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.34) !important;
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+    color: #FFFFFF !important;
+  }
+  .atk-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .atk-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin: 10px 14px 0;
+    padding: 4px;
+    border-radius: 13px;
+    background: rgba(15, 23, 42, 0.06);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    flex-shrink: 0;
+  }
+  body.theme-dark .atk-tabs {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.10);
+  }
+  .atk-tab-btn {
+    appearance: none;
+    height: 28px;
+    padding: 0 4px;
+    border-radius: 9px;
+    border: none;
+    background: transparent;
+    color: #64748B;
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.28s var(--ios-spring), color 0.28s var(--ios-spring), box-shadow 0.28s var(--ios-spring), transform 0.28s var(--ios-spring);
+  }
+  body.theme-dark .atk-tab-btn {
+    color: rgba(235, 230, 220, 0.62);
+  }
+  .atk-tab-btn:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.72);
+    color: #1F2937;
+    transform: translateY(-0.5px);
+  }
+  body.theme-dark .atk-tab-btn:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    transform: translateY(-0.5px);
+  }
+  .atk-tab-btn.active,
+  body.theme-dark .atk-tab-btn.active,
+  body.theme-light .atk-tab-btn.active {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.34) !important;
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+    color: #FFFFFF !important;
+  }
+  .atk-tab-pane {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .atk-tab-pane.active {
+    display: flex;
+    animation: mpGlassPop 0.36s var(--ios-spring);
+  }
+  .atk-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 12px 14px 14px;
+  }
+  .atk-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+  .atk-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .atk-scroll::-webkit-scrollbar-thumb {
+    background: rgba(15, 23, 42, 0.18);
+    border-radius: 9999px;
+  }
+  body.theme-dark .atk-scroll::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  .atk-lock-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .atk-lock-overall {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background: rgba(100, 116, 139, 0.16);
+    color: #64748B;
+  }
+  .atk-lock-overall.locked {
+    background: rgba(16, 185, 129, 0.16);
+    color: #10B981;
+  }
+  .atk-lock-overall.degraded {
+    background: rgba(245, 158, 11, 0.16);
+    color: #F59E0B;
+  }
+  .atk-lock-overall.lost {
+    background: rgba(239, 68, 68, 0.18);
+    color: #EF4444;
+  }
+  .atk-lock-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .atk-lock-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-radius: 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: rgba(15, 23, 42, 0.05);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+  }
+  body.theme-dark .atk-lock-pill {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.10);
+  }
+  .atk-lock-pill.on {
+    border-color: rgba(16, 185, 129, 0.42);
+    color: #10B981;
+  }
+  .atk-lock-pill.off {
+    border-color: rgba(239, 68, 68, 0.40);
+    color: #EF4444;
+  }
+  .atk-chart-wrap {
+    width: 100%;
+    height: 184px;
+    position: relative;
+  }
+  #attack-prop-chart {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: 10px;
+  }
+  .atk-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: #64748B;
+  }
+  body.theme-dark .atk-chart-legend {
+    color: rgba(235, 230, 220, 0.72);
+  }
+  .atk-leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .atk-leg-swatch {
+    width: 10px;
+    height: 2.5px;
+    border-radius: 2px;
+  }
+  .atk-prop-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .atk-prop-table th {
+    text-align: left;
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748B;
+    padding: 0 4px 5px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  }
+  body.theme-dark .atk-prop-table th {
+    color: rgba(235, 230, 220, 0.56);
+    border-bottom-color: rgba(255, 255, 255, 0.10);
+  }
+  .atk-prop-table th:not(:first-child),
+  .atk-prop-table td:not(:first-child) {
+    text-align: right;
+  }
+  .atk-prop-table td {
+    padding: 4px 4px;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+  }
+  body.theme-dark .atk-prop-table td {
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+  }
+  .atk-prop-table tr.active-model {
+    background: rgba(255, 107, 43, 0.14);
+    color: #FF6B2B;
+    font-weight: 700;
+  }
+  /* Long 0-100% Environment Sync Progress Bar */
+  #attack-sync-bar {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translate(-50%, 18px) scale(0.96);
+    width: min(560px, calc(100vw - 48px));
+    z-index: 9998;
+    border-radius: 20px;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+    opacity: 0;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    transition: opacity 0.56s var(--ios-spring), transform 0.64s var(--ios-spring);
+  }
+  #attack-sync-bar.visible {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+    transition-delay: 0.06s;
+  }
+  body.theme-dark #attack-sync-bar {
+    background: rgba(16, 18, 22, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 20px 46px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  body.theme-light #attack-sync-bar {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.90);
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.14), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
+    color: #1F2937;
+  }
+  .atk-sync-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  #attack-sync-pct {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: #FF6B2B;
+  }
+  .atk-sync-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 9999px;
+    overflow: hidden;
+    background: rgba(148, 163, 184, 0.22);
+  }
+  #attack-sync-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #FF6B2B 0%, #FF9559 100%);
+    box-shadow: 0 0 12px rgba(255, 107, 43, 0.55);
+    transition: width 0.45s var(--ios-spring);
+  }
+
+  /* =========================================================================
      UNIFIED APPLE iOS LIQUID GLASS SPATIAL UI (DARK & LIGHT MIRROR TWINS)
      Matches Gemini_Generated_Image_Dark.jpeg & Gemini_Generated_Image_Light.jpeg
      Strictly scoped to Home 3D (:not(.mission-active)); Mission untouched!
@@ -3094,13 +4625,12 @@ def build_map_html() -> str:
   #side-dock-rim {
     display: none;
   }
-  body.theme-dark:not(.mission-active) #side-glass-dock {
-    background: rgba(16, 18, 22, 0.58);
+  body.theme-dark #side-glass-dock {
+    background: rgba(16, 18, 22, 0.68);
     border: 1px solid rgba(255, 255, 255, 0.16);
     box-shadow: 0 20px 46px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   }
-  body.theme-light #side-glass-dock,
-  body.mission-active #side-glass-dock {
+  body.theme-light #side-glass-dock {
     background: rgba(255, 255, 255, 0.62);
     border: 1px solid rgba(255, 255, 255, 0.86);
     box-shadow: 0 16px 36px rgba(15, 23, 42, 0.10), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
@@ -3110,14 +4640,12 @@ def build_map_html() -> str:
     height: 42px;
     box-shadow: none;
   }
-  body.theme-light .dock-btn,
-  body.mission-active .dock-btn {
+  body.theme-light .dock-btn {
     background: rgba(255, 255, 255, 0.45);
     border: 1px solid rgba(15, 23, 42, 0.06);
     color: #334155;
   }
-  body.theme-light .dock-btn:hover,
-  body.mission-active .dock-btn:hover {
+  body.theme-light .dock-btn:hover {
     background: rgba(255, 107, 43, 0.12);
     border-color: rgba(255, 107, 43, 0.34);
     color: #FF6B2B;
@@ -3133,38 +4661,30 @@ def build_map_html() -> str:
   #dock-popover {
     left: 84px;
     border-radius: 22px;
-    backdrop-filter: blur(28px) saturate(170%);
-    -webkit-backdrop-filter: blur(28px) saturate(170%);
+    backdrop-filter: blur(28px) saturate(140%);
+    -webkit-backdrop-filter: blur(28px) saturate(140%);
   }
-  body.theme-dark:not(.mission-active) #dock-popover {
-    background: rgba(16, 18, 22, 0.64);
+  body.theme-dark #dock-popover {
+    background: rgba(16, 18, 22, 0.72);
     border: 1px solid rgba(255, 255, 255, 0.16);
   }
-  body.theme-light #dock-popover,
-  body.mission-active #dock-popover {
+  body.theme-light #dock-popover {
     background: rgba(255, 255, 255, 0.68);
     border: 1px solid rgba(255, 255, 255, 0.88);
     box-shadow: 0 20px 44px rgba(15, 23, 42, 0.12), inset 0 1.5px 1px rgba(255, 255, 255, 0.96);
     color: #1F2937;
   }
   [data-theme].chip-btn.active,
-  body.mission-active .chip-btn.active {
-    background: rgba(255, 107, 43, 0.14) !important;
-    border: 1.5px solid #FF6B2B !important;
-    color: #FF6B2B !important;
-    box-shadow: 0 0 14px rgba(255, 107, 43, 0.22) !important;
-  }
-  body.theme-dark:not(.mission-active) [data-theme].chip-btn.active {
+  body.mission-active .chip-btn.active,
+  body:not(.mission-active) .chip-btn.active {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.34) !important;
     color: #FFFFFF !important;
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
   }
   .ios-switch.on {
-    background: #FF6B2B !important;
-    box-shadow: 0 0 12px rgba(255, 107, 43, 0.40);
-  }
-  body:not(.mission-active) .chip-btn.active {
-    background: #FF6B2B;
-    border-color: #FF6B2B;
-    color: #FFFFFF;
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
   }
 
   /* 5) Floating Right Bento Glass Studio Panel (#home-sidebar) — BOTH Dark & Light Mode */
@@ -3216,7 +4736,12 @@ def build_map_html() -> str:
     border-color: rgba(15, 23, 42, 0.08);
     color: #1F2937;
   }
-  body.theme-light:not(.mission-active) .gnss-fix-badge,
+  body.theme-light:not(.mission-active) .gnss-fix-badge:not(.nofix) {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    border-color: rgba(255, 255, 255, 0.34);
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(255, 107, 43, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  }
   body.theme-light:not(.mission-active) .ekf-status-chip {
     background: rgba(255, 107, 43, 0.14);
     border-color: rgba(255, 107, 43, 0.36);
@@ -3481,7 +5006,7 @@ def build_map_html() -> str:
     font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: var(--ft-muted);
+    color: var(--ft-ink);
   }
   .home-card-close {
     appearance: none;
@@ -3642,35 +5167,6 @@ def build_map_html() -> str:
     color: var(--ft-muted);
     margin-top: 1px;
   }
-  #home-float-resizer {
-    display: none;
-    position: absolute;
-    right: 4px;
-    bottom: 4px;
-    width: 18px;
-    height: 18px;
-    cursor: nwse-resize;
-    touch-action: none;
-    z-index: 4;
-  }
-  #home-sidebar.floating #home-float-resizer {
-    display: block;
-  }
-  #home-float-resizer::after {
-    content: "";
-    position: absolute;
-    right: 4px;
-    bottom: 4px;
-    width: 8px;
-    height: 8px;
-    border-right: 2px solid rgba(182, 152, 126, 0.65);
-    border-bottom: 2px solid rgba(182, 152, 126, 0.65);
-    border-radius: 0 0 3px 0;
-  }
-  #home-float-resizer:hover::after {
-    border-color: var(--ft-orange);
-  }
-
   /* Live GNSS Receiver HUD (now natively housed inside #home-card-gnss!) */
   #gnss-rx-hud {
     position: static;
@@ -3822,11 +5318,13 @@ def build_map_html() -> str:
     color: var(--ft-ink);
     line-height: 1.2;
   }
+  body.theme-dark:not(.mission-active) .gnss-const-pill.active,
+  body.theme-light:not(.mission-active) .gnss-const-pill.active,
   .gnss-const-pill.active {
-    background: linear-gradient(180deg, var(--ft-orange-hi) 0%, var(--ft-orange-lo) 100%);
-    color: #FFFFFF;
-    border-color: transparent;
-    box-shadow: 0 3px 10px rgba(232, 93, 42, 0.28);
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%) !important;
+    color: #FFFFFF !important;
+    border-color: rgba(255, 255, 255, 0.34) !important;
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
   }
   .gnss-const-pill.active .gnss-const-name,
   .gnss-const-pill.active .gnss-const-cnt {
@@ -3966,9 +5464,9 @@ def build_map_html() -> str:
     transform: translateY(-1px);
   }
   .mp-bm-card.active {
-    border-color: var(--ft-orange);
-    background: rgba(255, 241, 232, 0.88);
-    box-shadow: 0 4px 14px rgba(232, 93, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    border-color: rgba(255, 255, 255, 0.34);
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.32);
   }
   .mp-bm-thumb {
     position: relative;
@@ -4030,8 +5528,37 @@ def build_map_html() -> str:
     max-width: 100%;
   }
   .mp-bm-card.active .mp-bm-label {
-    color: var(--ft-orange-lo);
+    color: #FFFFFF;
     font-weight: 700;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  }
+  body.theme-dark .mp-bm-card {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  body.theme-dark .mp-bm-card:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 107, 43, 0.56);
+  }
+  body.theme-dark .mp-bm-card.active {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    border-color: rgba(255, 255, 255, 0.34);
+    box-shadow: 0 6px 18px rgba(255, 107, 43, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+  body.theme-dark .mp-bm-thumb {
+    background: rgba(15, 23, 42, 0.65);
+  }
+  body.theme-dark .mp-bm-label {
+    color: rgba(255, 255, 255, 0.88);
+  }
+  body.theme-dark .mp-bm-card.active .mp-bm-label {
+    color: #FFFFFF;
+  }
+  body.theme-dark .mp-bm-check {
+    background: linear-gradient(180deg, #FF793F 0%, #FF6B2B 100%);
+    border-color: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 3px 10px rgba(255, 107, 43, 0.52);
   }
   body.app-entered #side-glass-dock .dock-btn {
     opacity: 1;
@@ -4086,13 +5613,21 @@ def build_map_html() -> str:
     flex-direction: column;
     gap: 8px;
   }
-  body.app-entered.home-show-playback:not(.mission-active) #sim-control-bar {
+  body.app-entered.home-show-playback:not(.mission-active) #sim-control-bar,
+  body.app-entered.attack-active #sim-control-bar {
     display: flex;
-    animation: simBarRise 0.48s var(--ios-spring);
+    animation: simBarRise 0.62s var(--ios-spring);
+    transition: opacity 0.58s var(--ios-spring) 0.16s, transform 0.66s var(--ios-spring) 0.16s;
+  }
+  body.env-sync-active #sim-control-bar {
+    opacity: 0 !important;
+    transform: translate(-50%, 22px) scale(0.96) !important;
+    pointer-events: none !important;
+    transition-delay: 0s !important;
   }
   @keyframes simBarRise {
-    from { opacity: 0; transform: translate(-50%, 16px); }
-    to   { opacity: 1; transform: translate(-50%, 0); }
+    from { opacity: 0; transform: translate(-50%, 22px) scale(0.96); }
+    to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
   }
   .sim-telem-strip {
     display: flex;
@@ -4646,6 +6181,9 @@ def build_map_html() -> str:
   <button id="tab-mission" class="pill-tab" type="button" role="tab" aria-selected="false" data-mode="mission">
     <span>Mission</span>
   </button>
+  <button id="tab-attack" class="pill-tab" type="button" role="tab" aria-selected="false" data-mode="attack">
+    <span>Attack</span>
+  </button>
 </nav>
 <div id="sat-detail-card"></div>
 <div id="sat-hover-card" aria-hidden="true"></div>
@@ -4662,18 +6200,6 @@ def build_map_html() -> str:
         <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
       </span>
     </button>
-    <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="signal">
-      <div class="mp-pm-label">Signal &amp; Tracking</div>
-      <span class="mp-pm-check" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-      </span>
-    </button>
-    <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="playback">
-      <div class="mp-pm-label">Mission Playback</div>
-      <span class="mp-pm-check" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-      </span>
-    </button>
     <div class="mp-pm-group-row">
       <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="ekf">
         <div class="mp-pm-label">Graph</div>
@@ -4686,12 +6212,24 @@ def build_map_html() -> str:
       </button>
     </div>
     <div class="mp-pm-sublist" id="sublist-ekf">
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:map"><span>Trajectory Map</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:vN"><span>Velocity North</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:vE"><span>Velocity East</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
-      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:vD"><span>Velocity Down</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
       <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:height"><span>Height (Altitude)</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:map"><span>Trajectory Map</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:vD"><span>Velocity Down</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:vE"><span>Velocity East</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
+      <button class="mp-pm-subitem" type="button" role="menuitemcheckbox" aria-checked="false" data-sub-toggle="ekf:vN"><span>Velocity North</span><span class="mp-pm-subcheck"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span></button>
     </div>
+    <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="playback">
+      <div class="mp-pm-label">Mission Playback</div>
+      <span class="mp-pm-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      </span>
+    </button>
+    <button class="mp-pm-item" type="button" role="menuitemcheckbox" aria-checked="false" data-home-panel-toggle="signal">
+      <div class="mp-pm-label">Signal &amp; Tracking</div>
+      <span class="mp-pm-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      </span>
+    </button>
   </div>
   <button id="home-panel-btn" type="button" aria-haspopup="true" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -4779,14 +6317,12 @@ def build_map_html() -> str:
       <div class="home-ctrl-row home-ctrl-flex">
         <div>
           <div class="home-ctrl-lbl">Signal Sine Wave (3D)</div>
-          <div class="home-ctrl-sub">Animated white gradient waves</div>
         </div>
         <button id="sw-gnss-rays" class="ios-switch" type="button" aria-label="Toggle 3D Signal Sine Wave"></button>
       </div>
       <div class="home-ctrl-row home-ctrl-flex">
         <div>
           <div class="home-ctrl-lbl">Satellite Coverage</div>
-          <div class="home-ctrl-sub">Visibility footprint cone</div>
         </div>
         <button id="sw-gnss-footprint" class="ios-switch" type="button" aria-label="Toggle Satellite Coverage"></button>
       </div>
@@ -4910,7 +6446,6 @@ def build_map_html() -> str:
     </section>
 
   </div>
-  <div id="home-float-resizer" title="Drag to resize panel"></div>
 </aside>
 
 <!-- Left-edge Liquid Glass Dock: Map, Satellite, Wind, Camera -->
@@ -5026,7 +6561,6 @@ def build_map_html() -> str:
     <div id="map-opts-home">
       <div class="pop-row">
         <div class="pop-title">Map Theme</div>
-        <div class="pop-sub">Choose Navigation 3D map appearance</div>
         <div class="chip-group">
           <button class="chip-btn active" type="button" data-theme="dark">Dark 3D</button>
           <button class="chip-btn" type="button" data-theme="light">Light 3D</button>
@@ -5035,9 +6569,22 @@ def build_map_html() -> str:
       <div class="pop-row pop-row-flex">
         <div>
           <div class="pop-title">GeoColor Earth</div>
-          <div class="pop-sub">True-color Earth imagery at orbital zoom</div>
         </div>
         <button id="sw-geocolor" class="ios-switch on" type="button" aria-label="Toggle GeoColor Earth"></button>
+      </div>
+      <div class="pop-row pop-row-flex">
+        <div>
+          <div class="pop-title trees-title-row">
+            <span>3D Trees</span>
+            <span id="trees-loading-spinner" class="trees-spinner" aria-hidden="true" title="Loading 3D trees...">
+              <svg viewBox="0 0 20 20" fill="none">
+                <circle class="ts-track" cx="10" cy="10" r="7.5" stroke-width="2.2" />
+                <circle class="ts-arc" cx="10" cy="10" r="7.5" stroke-width="2.2" />
+              </svg>
+            </span>
+          </div>
+        </div>
+        <button id="sw-trees" class="ios-switch on" type="button" aria-label="Toggle 3D Trees"></button>
       </div>
     </div>
     <div id="map-opts-mission" style="display:none">
@@ -5064,7 +6611,6 @@ def build_map_html() -> str:
     </div>
     <div class="pop-row">
       <div class="pop-title">Constellation</div>
-      <div class="pop-sub">Filter GNSS satellite constellations</div>
       <div class="chip-group">
         <button class="chip-btn active" type="button" data-gnss-const="ALL">All</button>
         <button class="chip-btn" type="button" data-gnss-const="GPS">GPS</button>
@@ -5075,7 +6621,6 @@ def build_map_html() -> str:
     </div>
     <div class="pop-row">
       <div class="pop-title">Orbit Track</div>
-      <div class="pop-sub">Ground track projection mode</div>
       <div class="chip-group">
         <button class="chip-btn active" type="button" data-track-mode="arc">Arc</button>
         <button class="chip-btn" type="button" data-track-mode="full">Full 12h</button>
@@ -5094,8 +6639,15 @@ def build_map_html() -> str:
       <button id="sw-wind" class="ios-switch on" type="button" aria-label="Toggle Live Wind"></button>
     </div>
     <div class="pop-row">
-      <div class="pop-title">Map Center Wind Data</div>
-      <div class="pop-sub" id="pop-wind-sub">Real-time wind speed &amp; direction</div>
+      <div class="pop-title trees-title-row">
+        <span>Map Center Wind Data</span>
+        <span id="wind-loading-spinner" class="trees-spinner" aria-hidden="true" title="Loading wind data...">
+          <svg viewBox="0 0 20 20" fill="none">
+            <circle class="ts-track" cx="10" cy="10" r="7.5" stroke-width="2.2" />
+            <circle class="ts-arc" cx="10" cy="10" r="7.5" stroke-width="2.2" />
+          </svg>
+        </span>
+      </div>
       <div class="wind-metric-grid">
         <div class="wind-metric-box">
           <div class="wind-metric-val" id="pop-wind-spd">-- m/s</div>
@@ -5249,8 +6801,8 @@ def build_map_html() -> str:
         <button id="mp-btn-set-home" class="mp-mini-btn" type="button">Set Home</button>
       </div>
       <div class="mp-home-coords">
-        <div class="mp-home-stat"><span>Latitude</span><strong id="mp-home-lat">Not set</strong></div>
-        <div class="mp-home-stat"><span>Longitude</span><strong id="mp-home-lon">Not set</strong></div>
+        <div class="mp-home-stat"><span>Latitude</span><input id="mp-home-lat" class="mp-home-input" type="number" step="0.000001" placeholder="Not set" /></div>
+        <div class="mp-home-stat"><span>Longitude</span><input id="mp-home-lon" class="mp-home-input" type="number" step="0.000001" placeholder="Not set" /></div>
       </div>
     </section>
 
@@ -5345,10 +6897,322 @@ def build_map_html() -> str:
   </div>
 </section>
 
+<div id="mode-transition-veil" aria-hidden="true"></div>
+<!-- Attack Mode Inspector Card & 0-100% Environment Sync Progress Bar -->
+<aside id="attack-sidebar" aria-label="Attack Environment">
+  <div class="atk-head">
+    <span class="atk-title-wrap"><span class="atk-dot"></span><span>Attack Mode</span></span>
+  </div>
+  <div class="atk-tabs" role="tablist">
+    <button class="atk-tab-btn active" type="button" data-attack-tab="emitter">Propagation</button>
+    <button class="atk-tab-btn" type="button" data-attack-tab="rf">Correlator</button>
+    <button class="atk-tab-btn" type="button" data-attack-tab="telemetry">Tracking Loop</button>
+  </div>
+
+  <div class="atk-scroll">
+  <!-- TAB 1: EMITTER -->
+  <div class="atk-tab-pane active" id="atk-pane-emitter">
+    <div class="atk-card" data-atk-card="map-view">
+      <div class="atk-card-head" title="Drag to reorder or pull outside Panel">
+        <span class="atk-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="atk-lbl">Map View</span>
+        </span>
+      </div>
+      <div class="chip-group" style="margin-top:0;">
+        <button class="chip-btn active" type="button" data-attack-dim="3d">3D</button>
+        <button class="chip-btn" type="button" data-attack-dim="2d">2D</button>
+      </div>
+    </div>
+    <div class="atk-card" data-atk-card="mission-env">
+      <div class="atk-card-head" title="Drag to reorder or pull outside Panel">
+        <span class="atk-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="atk-lbl">Mission Environment</span>
+        </span>
+      </div>
+      <div class="atk-kv"><span>Saved Route</span><strong id="attack-route-stat">No saved mission</strong></div>
+      <div class="atk-kv"><span>Radio Horizon</span><strong id="attack-horizon-val">—</strong></div>
+      <div class="atk-kv"><span>3D Trees Synced</span><strong id="attack-tree-count">0</strong></div>
+      <button id="attack-resync-btn" class="atk-resync-btn" type="button">Sync Environment</button>
+    </div>
+    <div class="atk-card" data-atk-card="operator-prop">
+      <div class="atk-card-head" title="Drag to reorder or pull outside Panel">
+        <span class="atk-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="atk-lbl">Jammer &amp; Propagation</span>
+        </span>
+      </div>
+      <div class="atk-btn-row">
+        <button id="attack-place-jammer-btn" class="atk-btn-place" type="button">Place Jammer</button>
+        <button id="attack-clear-jammer-btn" class="atk-btn-sec" type="button">Clear</button>
+      </div>
+      <div class="atk-field">
+        <label for="attack-jammer-preset">Jammer Preset</label>
+        <select id="attack-jammer-preset" class="atk-select">
+          <option value="edm4s" selected>EDM4S SkyWiper (10W / 8 dBi / 35°)</option>
+          <option value="dronegun">DroneGun Tactical (15W / 10 dBic / 30°)</option>
+          <option value="helical_turret">Helical Pan-Tilt Turret (25W / 15 dBic / 20°)</option>
+          <option value="pocket_omni">Pocket Omni Jammer (1W / 0 dBi / 360°)</option>
+          <option value="handheld_gun">Handheld Jammer Gun (10W / 10 dBic / 35°)</option>
+          <option value="long_range_helical">Long-Range Helical (20W / 15 dBic / 20°)</option>
+          <option value="custom">Custom Spec</option>
+        </select>
+      </div>
+      <div class="atk-field">
+        <label for="attack-prop-model">Propagation Model</label>
+        <select id="attack-prop-model" class="atk-select">
+          <option value="3D_LOS" selected>Free Space &amp; Blockage</option>
+          <option value="FREE_SPACE">Free Space (FSPL)</option>
+          <option value="HATA_URBAN_SMALL_MED_CITY">Hata Urban (Small/Med)</option>
+          <option value="HATA_URBAN_LARGE_CITY">Hata Urban (Large)</option>
+          <option value="HATA_SUBURBAN">Hata Suburban</option>
+          <option value="HATA_OPEN_AREA">Hata Open Area</option>
+          <option value="ERCEG_HILLY_MOD_HEAVY_TREE">Erceg Hilly / Heavy</option>
+          <option value="ERCEG_HILLY_LIGHT_TREE">Erceg Hilly / Light</option>
+          <option value="ERCEG_FLAT_LIGHT_TREE">Erceg Flat / Light</option>
+        </select>
+      </div>
+      <div class="atk-field-grid">
+        <div class="atk-field">
+          <label for="attack-tx-power">TX Power (W)</label>
+          <input id="attack-tx-power" class="atk-input" type="number" min="0.01" max="10000" step="0.5" value="10" />
+        </div>
+        <div class="atk-field">
+          <label for="attack-ant-gain">Antenna Gain (dBic)</label>
+          <input id="attack-ant-gain" class="atk-input" type="number" min="-20" max="40" step="0.5" value="6" />
+        </div>
+      </div>
+      <div class="atk-field">
+        <label for="attack-jammer-height">Height AGL (m)</label>
+        <input id="attack-jammer-height" class="atk-input" type="number" min="0.5" max="300" step="0.5" value="2" />
+      </div>
+      <div class="atk-toggle-row">
+        <span>In Leaf (+30% dB)</span>
+        <button class="ios-switch on" id="attack-in-leaf" type="button" role="switch" aria-checked="true"></button>
+      </div>
+      <div class="atk-toggle-row">
+        <span>Live Keyboard Aiming (↑↓←→)</span>
+        <button class="ios-switch" id="attack-live-aim-toggle" type="button" role="switch" aria-checked="false"></button>
+      </div>
+    </div>
+    <div class="atk-card" data-atk-card="prop-summary">
+      <div class="atk-card-head" title="Drag to reorder or pull outside Panel">
+        <span class="atk-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="atk-lbl">Link Budget</span>
+        </span>
+        <span id="attack-link-budget-spinner" class="trees-spinner" aria-hidden="true" title="Computing link budget...">
+          <svg viewBox="0 0 20 20" fill="none">
+            <circle class="ts-track" cx="10" cy="10" r="7.5" stroke-width="2.2" />
+            <circle class="ts-arc" cx="10" cy="10" r="7.5" stroke-width="2.2" />
+          </svg>
+        </span>
+      </div>
+      <div class="atk-kv"><span>Jammer Pos</span><strong id="attack-jammer-pos">Not placed</strong></div>
+      <div class="atk-kv"><span>Slant Range</span><strong id="attack-slant-range">—</strong></div>
+      <div class="atk-kv"><span>LOS Horizon</span><strong id="attack-prop-horizon">—</strong></div>
+      <div class="atk-kv"><span>Veg. Depth</span><strong id="attack-veg-depth">—</strong></div>
+      <div class="atk-kv"><span>Buildings Hit</span><strong id="attack-bldg-hits">—</strong></div>
+      <div class="atk-kv"><span>Path Loss (dB)</span><strong id="attack-prop-path-loss">—</strong></div>
+      <div class="atk-kv"><span>Blockage Loss (dB)</span><strong id="attack-prop-block-loss">—</strong></div>
+      <div class="atk-kv"><span>Incident Jr (dBW)</span><strong id="attack-prop-jr">—</strong></div>
+      <div class="atk-kv"><span>Threat Radius</span><strong id="attack-threat-radius">—</strong></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: RF SIGNAL -->
+  <div class="atk-tab-pane" id="atk-pane-rf">
+    <div class="atk-card" data-atk-card="signal-antenna">
+      <div class="atk-card-head" title="Drag to reorder or pull outside Panel">
+        <span class="atk-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="atk-lbl">Signal &amp; Antenna</span>
+        </span>
+      </div>
+      <div class="atk-field">
+        <label for="attack-waveform">Waveform</label>
+        <select id="attack-waveform" class="atk-select">
+          <option value="NARROWBAND_CW">CW (Narrowband Tone)</option>
+          <option value="MATCHED_SPECTRUM">Matched Spectrum</option>
+          <option value="WIDEBAND_BLWN_NULL" selected>BLWN (Null-to-Null)</option>
+          <option value="WIDEBAND_BLWN_CUSTOM">BLWN (Custom BW)</option>
+          <option value="WIDEBAND_PULSED">Pulsed</option>
+        </select>
+      </div>
+      <div class="atk-field">
+        <label for="attack-polarization">Polarization</label>
+        <select id="attack-polarization" class="atk-select">
+          <option value="RHCP" selected>RHCP</option>
+          <option value="LINEAR">Linear (~3 dB mismatch)</option>
+        </select>
+      </div>
+      <div class="atk-field-grid">
+        <div class="atk-field">
+          <label for="attack-freq-mhz">Frequency (MHz)</label>
+          <input id="attack-freq-mhz" class="atk-input" type="number" min="100" max="6000" step="0.01" value="1575.42" />
+        </div>
+        <div class="atk-field">
+          <label for="attack-beamwidth">Beamwidth (°)</label>
+          <input id="attack-beamwidth" class="atk-input" type="number" min="5" max="360" step="1" value="35" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: TELEMETRY -->
+  <div class="atk-tab-pane" id="atk-pane-telemetry">
+    <div class="atk-card" data-atk-card="lock-state">
+      <div class="atk-card-head" title="Drag to reorder or pull outside Panel">
+        <span class="atk-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="atk-lbl">Lock State</span>
+        </span>
+        <span class="atk-lock-overall" id="attack-lock-overall">IDLE</span>
+      </div>
+      <div class="atk-lock-grid">
+        <div class="atk-lock-pill" id="attack-lock-pll"><span>PLL</span><strong>—</strong></div>
+        <div class="atk-lock-pill" id="attack-lock-fll"><span>FLL</span><strong>—</strong></div>
+        <div class="atk-lock-pill" id="attack-lock-dll"><span>DLL</span><strong>—</strong></div>
+      </div>
+    </div>
+    <div class="atk-card" data-atk-card="link-budget">
+      <div class="atk-card-head" title="Drag to reorder or pull outside Panel">
+        <span class="atk-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="atk-lbl">Link Budget</span>
+        </span>
+      </div>
+      <div class="atk-kv"><span>Slant Range</span><strong id="attack-tel-range">—</strong></div>
+      <div class="atk-kv"><span>LOS Horizon</span><strong id="attack-los-status">—</strong></div>
+      <div class="atk-kv"><span>EIRP</span><strong id="attack-eirp-val">—</strong></div>
+      <div class="atk-kv"><span>Path / Block</span><strong id="attack-loss-val">—</strong></div>
+      <div class="atk-kv"><span>Incident Jr</span><strong id="attack-jr-val">—</strong></div>
+      <div class="atk-kv"><span>J/S Ratio</span><strong id="attack-js-val">—</strong></div>
+      <div class="atk-kv"><span>Effective C/N0</span><strong id="attack-cn0-val">—</strong></div>
+    </div>
+    <div class="atk-card atk-chart-card" data-atk-card="prop-chart">
+      <div class="atk-card-head" title="Drag to reorder or pull outside Panel">
+        <span class="atk-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="atk-lbl">Propagation Loss vs. Distance</span>
+        </span>
+      </div>
+      <div class="atk-chart-wrap">
+        <canvas id="attack-prop-chart"></canvas>
+      </div>
+      <div class="atk-chart-legend">
+        <span class="atk-leg-item"><svg width="16" height="6" viewBox="0 0 16 6"><line x1="0" y1="3" x2="16" y2="3" stroke="currentColor" stroke-width="2" /></svg>Hata</span>
+        <span class="atk-leg-item"><svg width="16" height="6" viewBox="0 0 16 6"><line x1="0" y1="3" x2="16" y2="3" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="6 4" /></svg>Erceg A</span>
+        <span class="atk-leg-item"><svg width="16" height="6" viewBox="0 0 16 6"><line x1="0" y1="3" x2="16" y2="3" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="8 3 2 3" /></svg>Erceg B</span>
+        <span class="atk-leg-item"><svg width="16" height="6" viewBox="0 0 16 6"><line x1="0" y1="3" x2="16" y2="3" stroke="#64748B" stroke-width="1.5" stroke-dasharray="2 4" /></svg>Erceg C</span>
+        <span class="atk-leg-item"><svg width="16" height="6" viewBox="0 0 16 6"><line x1="0" y1="3" x2="16" y2="3" stroke="#475569" stroke-width="1.2" /></svg>FSPL</span>
+        <span class="atk-leg-item"><span class="atk-leg-swatch" style="width:7px;height:7px;border-radius:50%;background:#FF6B2B"></span>Total Link Loss</span>
+      </div>
+    </div>
+    <div class="atk-card" data-atk-card="models-table">
+      <div class="atk-card-head" title="Drag to reorder or pull outside Panel">
+        <span class="atk-card-title-wrap">
+          <svg class="mp-drag-grip" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="2.5" r="1"/><circle cx="8.5" cy="2.5" r="1"/><circle cx="3.5" cy="6" r="1"/><circle cx="8.5" cy="6" r="1"/><circle cx="3.5" cy="9.5" r="1"/><circle cx="8.5" cy="9.5" r="1"/></svg>
+          <span class="atk-lbl">All Models Comparison</span>
+        </span>
+      </div>
+      <table class="atk-prop-table">
+        <thead>
+          <tr><th>Model</th><th>Loss (dB)</th><th>Jr (dBW)</th></tr>
+        </thead>
+        <tbody id="attack-prop-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  </div>
+</aside>
+
+<div id="attack-catalog-panel" aria-label="Jammer Catalog">
+  <div class="atk-cat-head">
+    <div>
+      <div class="atk-cat-title">Jammer Catalog</div>
+      <div class="atk-cat-sub">4 Models Available</div>
+    </div>
+    <button id="attack-catalog-collapse" class="atk-cat-collapse-btn" type="button" title="Collapse Catalog" aria-label="Collapse Catalog">&lsaquo;</button>
+  </div>
+  <div class="atk-cat-list">
+    <button class="atk-cat-card active" type="button" data-jammer-preset="edm4s">
+      <div class="atk-cat-card-top">
+        <span class="atk-cat-name">EDM4S SkyWiper</span>
+        <span class="atk-cat-active-pill">ACTIVE</span>
+      </div>
+      <div class="atk-cat-spec">10 W · 8 dBi · 35° · Linear · BLWN</div>
+      <div class="atk-cat-art" aria-hidden="true">
+        <svg viewBox="0 0 120 40" fill="none"><path d="M8 22h22l6-4h28l44-8v14l-44-2H44l-5 12h-7l4-10H16l-8 4v-6z" fill="currentColor" opacity="0.72"/><rect x="44" y="10" width="16" height="5" rx="2" fill="#FF6B2B"/></svg>
+      </div>
+    </button>
+    <button class="atk-cat-card" type="button" data-jammer-preset="dronegun">
+      <div class="atk-cat-card-top">
+        <span class="atk-cat-name">DroneGun Tactical</span>
+        <span class="atk-cat-active-pill">ACTIVE</span>
+      </div>
+      <div class="atk-cat-spec">15 W · 10 dBic · 30° · RHCP · Matched</div>
+      <div class="atk-cat-art" aria-hidden="true">
+        <svg viewBox="0 0 120 40" fill="none"><path d="M10 20h26l8-6h62v7H62v3h38v6H50l-6 8h-8l5-10H18l-8 3V20z" fill="currentColor" opacity="0.72"/><rect x="46" y="8" width="18" height="4" rx="2" fill="#FF6B2B"/></svg>
+      </div>
+    </button>
+    <button class="atk-cat-card" type="button" data-jammer-preset="helical_turret">
+      <div class="atk-cat-card-top">
+        <span class="atk-cat-name">Helical Pan-Tilt Turret</span>
+        <span class="atk-cat-active-pill">ACTIVE</span>
+      </div>
+      <div class="atk-cat-spec">25 W · 15 dBic · 20° · RHCP · CW</div>
+      <div class="atk-cat-art" aria-hidden="true">
+        <svg viewBox="0 0 120 40" fill="none"><rect x="34" y="28" width="28" height="7" rx="2" fill="currentColor" opacity="0.55"/><rect x="42" y="14" width="14" height="14" rx="3" fill="currentColor" opacity="0.75"/><path d="M58 10l38-4v22l-38-4V10z" fill="currentColor" opacity="0.72"/><circle cx="96" cy="17" r="4" fill="#FF6B2B"/></svg>
+      </div>
+    </button>
+    <button class="atk-cat-card" type="button" data-jammer-preset="pocket_omni">
+      <div class="atk-cat-card-top">
+        <span class="atk-cat-name">Pocket Omni Jammer</span>
+        <span class="atk-cat-active-pill">ACTIVE</span>
+      </div>
+      <div class="atk-cat-spec">1 W · 0 dBi · 360° · Linear · CW</div>
+      <div class="atk-cat-art" aria-hidden="true">
+        <svg viewBox="0 0 120 40" fill="none"><ellipse cx="76" cy="28" rx="24" ry="8" fill="currentColor" opacity="0.72"/><rect x="52" y="17" width="48" height="11" rx="5" fill="currentColor" opacity="0.82"/><ellipse cx="76" cy="17" rx="24" ry="7" fill="currentColor" opacity="0.62"/><ellipse cx="76" cy="17" rx="18" ry="4.5" stroke="#FF6B2B" stroke-width="2"/></svg>
+      </div>
+    </button>
+    <button id="attack-cat-custom-btn" class="atk-cat-custom-btn" type="button">+ Custom Spec</button>
+  </div>
+</div>
+<button id="attack-catalog-reopen" type="button" title="Open Jammer Catalog">&rsaquo; Jammer Catalog</button>
+
+<div id="attack-aim-hud" role="status" aria-label="Live Keyboard Aiming HUD">
+  <div class="atk-aim-keys" aria-hidden="true">
+    <span class="atk-aim-key up" data-aim-key="ArrowUp">&uarr;</span>
+    <span class="atk-aim-key left" data-aim-key="ArrowLeft">&larr;</span>
+    <span class="atk-aim-key down" data-aim-key="ArrowDown">&darr;</span>
+    <span class="atk-aim-key right" data-aim-key="ArrowRight">&rarr;</span>
+  </div>
+  <div class="atk-aim-metrics">
+    <div><span>AZ</span><strong id="atk-aim-az">0°</strong></div>
+    <div><span>EL</span><strong id="atk-aim-el">10°</strong></div>
+    <div><span>&Delta;&theta;</span><strong id="atk-aim-dtheta">0.0°</strong></div>
+  </div>
+  <span class="atk-aim-status in-beam" id="atk-aim-status">IN BEAM · LIVE</span>
+</div>
+
+<div id="attack-sync-bar" role="status" aria-live="polite">
+  <div class="atk-sync-top">
+    <span id="attack-sync-stage">Synchronizing 3D environment...</span>
+    <span id="attack-sync-pct">0%</span>
+  </div>
+  <div class="atk-sync-track">
+    <div id="attack-sync-fill"></div>
+  </div>
+</div>
+
 <script src="./assets/satellite.min.js"></script>
 <script src="./assets/three.min.js"></script>
 <script src="./assets/live_layers.js"></script>
 <script src="./assets/mission_planner.js"></script>
+<script src="./assets/jammer_3d.js"></script>
+<script src="./assets/attack_mode.js"></script>
 <script src="./assets/drone_3d.js"></script>
 <script src="./assets/ekf_charts.js"></script>
 <script>
@@ -5732,6 +7596,200 @@ def build_map_html() -> str:
       }}
     }};
   }}
+
+  const BUILDING_MIN_ZOOM = 13.5;
+
+  function makeRealTreeLayers(isDark) {{
+    return [
+      {{
+        id: "real-trees-trunk",
+        type: "fill-extrusion",
+        source: "real-trees",
+        minzoom: BUILDING_MIN_ZOOM,
+        filter: ["==", ["get", "part"], "trunk"],
+        paint: {{
+          "fill-extrusion-base": ["coalesce", ["get", "base"], 0],
+          "fill-extrusion-height": ["coalesce", ["get", "height"], 2],
+          "fill-extrusion-color": isDark ? "#4A3728" : "#6D4C3D",
+          "fill-extrusion-opacity": 0.94,
+          "fill-extrusion-vertical-gradient": isDark
+        }}
+      }},
+      {{
+        id: "real-trees-canopy",
+        type: "fill-extrusion",
+        source: "real-trees",
+        minzoom: BUILDING_MIN_ZOOM,
+        filter: ["==", ["get", "part"], "canopy"],
+        paint: {{
+          "fill-extrusion-base": ["coalesce", ["get", "base"], 2],
+          "fill-extrusion-height": ["coalesce", ["get", "height"], 6],
+          "fill-extrusion-color": isDark ? "#224436" : "#3B7A57",
+          "fill-extrusion-opacity": 0.92,
+          "fill-extrusion-vertical-gradient": isDark
+        }}
+      }}
+    ];
+  }}
+
+  let _treesFetchTimer = null;
+  let _treesAbortCtrl = null;
+  let _lastTreesKey = "";
+  let _lastTreesGeoJson = {{ type: "FeatureCollection", features: [] }};
+  let treesEnabled = true;
+
+  function setTreesLoading(loading) {{
+    const sp = document.getElementById("trees-loading-spinner");
+    if (sp) sp.classList.toggle("active", Boolean(loading));
+  }}
+
+  function syncTreesLayerVisibility(map) {{
+    if (!map) return;
+    const vis = treesEnabled ? "visible" : "none";
+    for (const lid of ["real-trees-trunk", "real-trees-canopy"]) {{
+      if (map.getLayer(lid)) {{
+        map.setLayoutProperty(lid, "visibility", vis);
+      }}
+    }}
+  }}
+
+  function buildTreesGeoJsonFromCompact(trees) {{
+    if (!Array.isArray(trees) || trees.length === 0) {{
+      return {{ type: "FeatureCollection", features: [] }};
+    }}
+    const M_PER_DEG = 111320.0;
+    const features = new Array(trees.length * 2);
+    const cosArr = new Array(8);
+    const sinArr = new Array(8);
+    for (let k = 0; k < 8; k++) {{
+      const a = (Math.PI * 2 * k) / 8;
+      cosArr[k] = Math.cos(a);
+      sinArr[k] = Math.sin(a);
+    }}
+    let fi = 0;
+    for (let i = 0; i < trees.length; i++) {{
+      const item = trees[i];
+      if (!item || item.length < 3) continue;
+      const lon = +item[0], lat = +item[1], h = +item[2];
+      const trunkH = Math.round(Math.max(1.2, h * 0.35) * 100) / 100;
+      let canopyH = Math.round(h * 100) / 100;
+      if (canopyH <= trunkH) canopyH = Math.round((trunkH + 0.5) * 100) / 100;
+      const cosLat = Math.max(1e-6, Math.cos(lat * Math.PI / 180));
+      const rT = Math.min(0.75, Math.max(0.25, 0.18 + 0.025 * h));
+      const rC = Math.min(5.5, Math.max(1.4, 0.90 + 0.22 * h));
+      const dLatT = rT / M_PER_DEG, dLonT = rT / (M_PER_DEG * cosLat);
+      const dLatC = rC / M_PER_DEG, dLonC = rC / (M_PER_DEG * cosLat);
+      const ringT = new Array(9), ringC = new Array(9);
+      for (let k = 0; k < 8; k++) {{
+        ringT[k] = [lon + dLonT * cosArr[k], lat + dLatT * sinArr[k]];
+        ringC[k] = [lon + dLonC * cosArr[k], lat + dLatC * sinArr[k]];
+      }}
+      ringT[8] = ringT[0];
+      ringC[8] = ringC[0];
+      features[fi++] = {{
+        type: "Feature",
+        properties: {{ part: "trunk", base: 0, height: trunkH }},
+        geometry: {{ type: "Polygon", coordinates: [ringT] }}
+      }};
+      features[fi++] = {{
+        type: "Feature",
+        properties: {{ part: "canopy", base: trunkH, height: canopyH }},
+        geometry: {{ type: "Polygon", coordinates: [ringC] }}
+      }};
+    }}
+    if (fi !== features.length) features.length = fi;
+    return {{ type: "FeatureCollection", features }};
+  }}
+
+  window.__buildTreesGeoJsonFromCompact = buildTreesGeoJsonFromCompact;
+
+  function scheduleRealTreesFetch(map, force = false, delayMs = 200) {{
+    if (!map || !treesEnabled) return;
+    if (_treesFetchTimer) clearTimeout(_treesFetchTimer);
+    _treesFetchTimer = setTimeout(async () => {{
+      if (!treesEnabled || window.__activeViewMode === "mission" || window.__activeViewMode === "attack") return;
+      const src = map.getSource("real-trees");
+      if (!src || typeof src.setData !== "function") return;
+      if (map.getZoom() < BUILDING_MIN_ZOOM) return;
+
+      const b = map.getBounds();
+      const c = map.getCenter();
+      const sb = window.__missionSyncedBounds;
+      const syncedGeo = window.__missionSyncedTreesGeoJson;
+      if (
+        Array.isArray(sb) && sb.length === 4 &&
+        syncedGeo && Array.isArray(syncedGeo.features) && syncedGeo.features.length > 0 &&
+        c.lng >= sb[0] - 0.002 && c.lng <= sb[2] + 0.002 &&
+        c.lat >= sb[1] - 0.002 && c.lat <= sb[3] + 0.002
+      ) {{
+        _lastTreesKey = "mission_synced";
+        _lastTreesGeoJson = syncedGeo;
+        src.setData(syncedGeo);
+        setTreesLoading(false);
+        return;
+      }}
+      // Pada pitch 3D tinggi, getBounds() memanjang ke cakrawala sehingga midpoint-nya meleset jauh dari kamera.
+      // Selalu clamp bbox di sekitar map.getCenter() agar pohon di depan kamera/drone selalu terambil!
+      const maxSpan = map.getZoom() >= 15.5 ? 0.012 : 0.020;
+      let w = b.getWest();
+      let s = b.getSouth();
+      let e = b.getEast();
+      let n = b.getNorth();
+      if (e - w > maxSpan) {{
+        w = c.lng - maxSpan * 0.5;
+        e = c.lng + maxSpan * 0.5;
+      }}
+      if (n - s > maxSpan) {{
+        s = c.lat - maxSpan * 0.5;
+        n = c.lat + maxSpan * 0.5;
+      }}
+
+      const q = 0.004;
+      const key = `${{Math.floor(w / q)}}_${{Math.floor(s / q)}}_${{Math.ceil(e / q)}}_${{Math.ceil(n / q)}}`;
+      if (!force && key === _lastTreesKey) {{
+        if (_lastTreesGeoJson && _lastTreesGeoJson.features && _lastTreesGeoJson.features.length > 0) {{
+          src.setData(_lastTreesGeoJson);
+        }}
+        return;
+      }}
+
+      if (_treesAbortCtrl) {{
+        try {{ _treesAbortCtrl.abort(); }} catch (_) {{}}
+      }}
+      const myCtrl = new AbortController();
+      _treesAbortCtrl = myCtrl;
+      setTreesLoading(true);
+      try {{
+        const url = `/api/trees?west=${{w.toFixed(5)}}&south=${{s.toFixed(5)}}&east=${{e.toFixed(5)}}&north=${{n.toFixed(5)}}`;
+        const resp = await fetch(url, {{ signal: myCtrl.signal }});
+        if (!resp.ok) return;
+        const payload = await resp.json();
+        let geo = null;
+        if (payload && Array.isArray(payload.trees)) {{
+          geo = buildTreesGeoJsonFromCompact(payload.trees);
+        }} else if (payload && payload.type === "FeatureCollection") {{
+          geo = payload;
+        }}
+        if (geo) {{
+          _lastTreesKey = key;
+          _lastTreesGeoJson = geo;
+          const liveSrc = map.getSource("real-trees");
+          if (liveSrc && typeof liveSrc.setData === "function") {{
+            liveSrc.setData(geo);
+          }}
+        }}
+      }} catch (err) {{
+        if (err && err.name === "AbortError") return;
+      }} finally {{
+        if (_treesAbortCtrl === myCtrl) {{
+          setTreesLoading(false);
+        }}
+      }}
+    }}, Math.max(0, delayMs | 0));
+  }}
+  window.__refreshRealTrees = (delayMs = 100) => {{
+    if (window.__simMap) scheduleRealTreesFetch(window.__simMap, false, delayMs);
+  }};
 
   function makeBridgeHighlightLayers(isDark) {{
     return [
@@ -6196,13 +8254,21 @@ def build_map_html() -> str:
       const shields = makeHighwayShieldLayers();
       const extraPoi = isDark ? [makeDarkPoiLandmarkLayer()] : [];
 
+      // Daftarkan source GeoJSON pohon 3D global on-demand (Meta/WRI 1m Canopy Height + Overpass fallback)
+      if (!style.sources) style.sources = {{}};
+      style.sources["real-trees"] = {{
+        type: "geojson",
+        data: _lastTreesGeoJson
+      }};
+
       // Susunan Default (Idle Home):
-      // [Permukaan Tanah & Jalan] -> [Jembatan] -> [Gedung 3D] -> [Nama Jalan, Shield & Nama Bangunan/Tempat Lengkap] -> [Macro Global]
+      // [Permukaan Tanah & Jalan] -> [Jembatan] -> [Gedung 3D] -> [Pohon 3D] -> [Nama Jalan, Shield & Nama Bangunan/Tempat Lengkap] -> [Macro Global]
       // Saat Play aktif, drone_3d.js memindahkan layer urban ke sebelum building-3d-colored agar tertutup gedung & hanya di sekitar drone!
       style.layers = [
         ...baseNonSymbolLayers,
         ...makeBridgeHighlightLayers(isDark),
         makeBuilding3DLayer(isDark),
+        ...makeRealTreeLayers(isDark),
         ...groundSymbolLayers,
         ...shields,
         ...extraPoi,
@@ -6948,9 +9014,10 @@ def build_map_html() -> str:
       }}
     }}
 
-    /* Mission mode has Light Mode only — never apply theme-dark in Mission */
-    document.body.classList.remove("theme-dark");
-    document.body.classList.add("theme-light");
+    /* Mission mode follows Home theme (dark or light) */
+    const activeTheme = currentMode || "dark";
+    document.body.classList.toggle("theme-dark", activeTheme === "dark");
+    document.body.classList.toggle("theme-light", activeTheme === "light");
 
     map.setStyle(buildMission2DStyle(next), {{ diff: false }});
     map.once("style.load", () => {{
@@ -6964,10 +9031,10 @@ def build_map_html() -> str:
         window.__liveLayers.onStyleLoaded(map, next === "google_hybrid", true);
       }}
       if (window.__missionPlanner) {{
-        window.__missionPlanner.onStyleLoaded(map, true);
+        window.__missionPlanner.onStyleLoaded(map, window.__activeViewMode === "mission");
       }}
       if (window.__drone3d) {{
-        window.__drone3d.onStyleLoaded(map, true);
+        window.__drone3d.onStyleLoaded(map, window.__activeViewMode === "mission");
       }}
       isSwitching = false;
       scheduleHudUpdate(map);
@@ -7076,16 +9143,107 @@ def build_map_html() -> str:
       }});
     }}
 
-    // Top-center segmented pill: Home (3D Globe) | Mission (2D Plan Map)
+    // Top-center segmented pill: Home (3D Globe) | Mission (2D Plan Map) | Attack (3D/2D Jamming)
     let activeViewMode = "3d";
     const modePill = document.getElementById("center-mode-pill");
     const tab3d = document.getElementById("tab-3d");
     const tabMission = document.getElementById("tab-mission");
+    const tabAttack = document.getElementById("tab-attack");
     const mapOptsHome = document.getElementById("map-opts-home");
     const mapOptsMission = document.getElementById("map-opts-mission");
 
+    let _veilTimer = 0;
+    let _veilSafetyTimer = 0;
+    function beginMapTransition(workFn) {{
+      const veil = document.getElementById("mode-transition-veil");
+      if (_veilTimer) {{ clearTimeout(_veilTimer); _veilTimer = 0; }}
+      if (_veilSafetyTimer) {{ clearTimeout(_veilSafetyTimer); _veilSafetyTimer = 0; }}
+      if (!veil) {{
+        workFn();
+        return;
+      }}
+      requestAnimationFrame(() => {{
+        veil.classList.add("active");
+      }});
+      const finishVeil = () => {{
+        if (_veilSafetyTimer) {{ clearTimeout(_veilSafetyTimer); _veilSafetyTimer = 0; }}
+        requestAnimationFrame(() => {{
+          veil.classList.remove("active");
+        }});
+      }};
+      _veilTimer = setTimeout(() => {{
+        _veilTimer = 0;
+        let done = false;
+        const onReady = () => {{
+          if (done) return;
+          done = true;
+          finishVeil();
+        }};
+        map.once("style.load", onReady);
+        _veilSafetyTimer = setTimeout(onReady, 750);
+        workFn();
+      }}, 290);
+    }}
+
+    window.__studioSwitchAttackStyle = (dim, fromMode = "") => {{
+      const is2d = dim === "2d";
+      if (starCanvas) starCanvas.style.display = "none";
+      if (!is2d && fromMode === "3d") {{
+        if (typeof map.setMaxPitch === "function") map.setMaxPitch(72);
+        if (typeof map.setMaxZoom === "function") map.setMaxZoom(19.8);
+        if (map.dragRotate) map.dragRotate.enable();
+        if (map.touchPitch) map.touchPitch.enable();
+        if (window.__attackMode) window.__attackMode.onStyleLoaded(map, true);
+        return;
+      }}
+      const mpCenter = window.__missionPlanner && typeof window.__missionPlanner.getMissionCenter === "function"
+        ? window.__missionPlanner.getMissionCenter()
+        : null;
+      const runStyleWork = () => {{
+        if (mpCenter && fromMode === "mission") {{
+          map.jumpTo({{
+            center: mpCenter,
+            zoom: 13.0,
+            pitch: is2d ? 0 : 38,
+            bearing: is2d ? 0 : -6
+          }});
+        }}
+        if (is2d) {{
+          const activeTheme = currentMode || "dark";
+          document.body.classList.toggle("theme-dark", activeTheme === "dark");
+          document.body.classList.toggle("theme-light", activeTheme === "light");
+          if (map.dragRotate) map.dragRotate.disable();
+          if (map.touchPitch) map.touchPitch.disable();
+          if (typeof map.setMaxPitch === "function") map.setMaxPitch(0);
+          if (typeof map.setMaxZoom === "function") map.setMaxZoom(20);
+          switchMissionMap(currentMissionMap, true);
+          map.once("style.load", () => {{
+            setTimeout(() => {{
+              if (window.__attackMode) window.__attackMode.onStyleLoaded(map, true);
+            }}, 80);
+          }});
+        }} else {{
+          if (typeof map.setMaxPitch === "function") map.setMaxPitch(72);
+          if (typeof map.setMaxZoom === "function") map.setMaxZoom(19.8);
+          if (map.dragRotate) map.dragRotate.enable();
+          if (map.touchPitch) map.touchPitch.enable();
+          switchMode(currentMode || "dark", true);
+          map.once("style.load", () => {{
+            setTimeout(() => {{
+              if (window.__attackMode) window.__attackMode.onStyleLoaded(map, true);
+            }}, 80);
+          }});
+        }}
+      }};
+      if (fromMode === "mission") {{
+        beginMapTransition(runStyleWork);
+      }} else {{
+        runStyleWork();
+      }}
+    }};
+
     function setViewMode(mode, opts = {{}}) {{
-      const next = mode === "mission" ? "mission" : "3d";
+      const next = mode === "mission" ? "mission" : mode === "attack" ? "attack" : "3d";
       const prev = activeViewMode;
       activeViewMode = next;
       window.__activeViewMode = next;
@@ -7098,15 +9256,61 @@ def build_map_html() -> str:
         tabMission.classList.toggle("active", next === "mission");
         tabMission.setAttribute("aria-selected", String(next === "mission"));
       }}
+      if (tabAttack) {{
+        tabAttack.classList.toggle("active", next === "attack");
+        tabAttack.setAttribute("aria-selected", String(next === "attack"));
+      }}
       if (mapOptsHome) mapOptsHome.style.display = next === "3d" ? "" : "none";
       if (mapOptsMission) mapOptsMission.style.display = next === "mission" ? "" : "none";
-      if (next === "mission" && typeof setOpenPanel === "function" && openPanel) {{
+      if (next !== "3d" && typeof setOpenPanel === "function" && openPanel) {{
         setOpenPanel(null);
       }}
       document.body.classList.toggle("mission-active", next === "mission");
+      document.body.classList.toggle("attack-active", next === "attack");
       if (next === "mission") {{
-        document.body.classList.remove("theme-dark");
-        document.body.classList.add("theme-light");
+        const activeTheme = currentMode || "dark";
+        document.body.classList.toggle("theme-dark", activeTheme === "dark");
+        document.body.classList.toggle("theme-light", activeTheme === "light");
+      }}
+
+      if (prev === "attack" && next !== "attack") {{
+        if (window.__attackMode) window.__attackMode.setActive(false);
+        if (typeof map.setMaxBounds === "function") map.setMaxBounds(null);
+      }}
+
+      if (next === "attack") {{
+        if (prev === "3d") {{
+          savedHomeCam = {{
+            center: map.getCenter(),
+            zoom: map.getZoom(),
+            pitch: map.getPitch(),
+            bearing: map.getBearing()
+          }};
+        }} else if (prev === "mission") {{
+          savedMissionCam = {{
+            center: map.getCenter(),
+            zoom: map.getZoom()
+          }};
+        }}
+        if (starCanvas) starCanvas.style.display = "none";
+        requestAnimationFrame(() => {{
+          map.resize();
+          window.dispatchEvent(new Event("resize"));
+        }});
+        if (window.__liveLayers && typeof window.__liveLayers.setMissionMode === "function") {{
+          window.__liveLayers.setMissionMode(true);
+        }}
+        if (window.__missionPlanner) {{
+          window.__missionPlanner.setMode("3d");
+        }}
+        if (window.__drone3d) {{
+          window.__drone3d.setMode("attack");
+        }}
+        if (window.__attackMode) {{
+          window.__attackMode.setActive(true, prev);
+        }}
+        window.dispatchEvent(new CustomEvent("studio:viewmode", {{ detail: {{ mode: next }} }}));
+        return;
       }}
 
       if (prev !== next) {{
@@ -7128,30 +9332,54 @@ def build_map_html() -> str:
             map.resize();
             window.dispatchEvent(new Event("resize"));
           }});
+          const mpCenter = window.__missionPlanner && typeof window.__missionPlanner.getMissionCenter === "function"
+            ? window.__missionPlanner.getMissionCenter()
+            : null;
           const targetCam = savedMissionCam || {{
-            center: map.getZoom() < 7 ? [{SURABAYA_LON}, {SURABAYA_LAT}] : map.getCenter(),
-            zoom: Math.max(map.getZoom(), 13)
+            center: mpCenter ? mpCenter : (map.getZoom() < 7 ? [{SURABAYA_LON}, {SURABAYA_LAT}] : map.getCenter()),
+            zoom: mpCenter ? 15 : Math.max(map.getZoom(), 13)
           }};
-          map.jumpTo({{
-            center: targetCam.center,
-            zoom: targetCam.zoom,
-            pitch: 0,
-            bearing: 0
+          beginMapTransition(() => {{
+            if (activeViewMode !== "mission") return;
+            const startZoom = Math.max(2.0, (Number(targetCam.zoom) || 14) - 1.45);
+            map.jumpTo({{
+              center: targetCam.center,
+              zoom: startZoom,
+              pitch: 0,
+              bearing: 0
+            }});
+            switchMissionMap(currentMissionMap, true);
+            map.once("style.load", () => {{
+              if (activeViewMode !== "mission") return;
+              if (!savedMissionCam && mpCenter && window.__missionPlanner && typeof window.__missionPlanner.flyToMission2D === "function") {{
+                window.__missionPlanner.flyToMission2D(map);
+              }} else {{
+                map.easeTo({{
+                  center: targetCam.center,
+                  zoom: targetCam.zoom,
+                  pitch: 0,
+                  bearing: 0,
+                  duration: 820,
+                  easing: (t) => 1 - Math.pow(1 - t, 3)
+                }});
+              }}
+            }});
           }});
-          // Let compositor kick off smooth dock slide-out before heavy WebGL style swap
-          setTimeout(() => {{
-            if (activeViewMode === "mission") switchMissionMap(currentMissionMap, true);
-          }}, 75);
         }} else {{
-          savedMissionCam = {{
-            center: map.getCenter(),
-            zoom: map.getZoom()
-          }};
+          if (prev === "mission") {{
+            savedMissionCam = {{
+              center: map.getCenter(),
+              zoom: map.getZoom()
+            }};
+          }}
           if (starCanvas) starCanvas.style.display = "block";
           if (typeof map.setMaxPitch === "function") map.setMaxPitch(window.__drone3dActiveFlight ? 84.5 : 72);
           if (typeof map.setMaxZoom === "function") map.setMaxZoom(window.__drone3dActiveFlight ? 21.2 : 19.8);
           if (map.dragRotate) map.dragRotate.enable();
           if (map.touchPitch) map.touchPitch.enable();
+          if (prev === "attack") {{
+            map.resize();
+          }}
           requestAnimationFrame(() => {{
             map.resize();
             window.dispatchEvent(new Event("resize"));
@@ -7166,9 +9394,19 @@ def build_map_html() -> str:
           }} else if (savedHomeCam) {{
             map.jumpTo(savedHomeCam);
           }}
-          setTimeout(() => {{
-            if (activeViewMode === "3d") switchMode(currentMode || "dark", true);
-          }}, 75);
+          if (prev === "mission") {{
+            beginMapTransition(() => {{
+              if (activeViewMode === "3d") switchMode(currentMode || "dark", true);
+            }});
+          }} else {{
+            const wasAttack2d = !!(window.__attackMode && window.__attackMode.getState && window.__attackMode.getState().dim === "2d");
+            if (wasAttack2d) {{
+              switchMode(currentMode || "dark", true);
+            }} else if (window.__pendingMission3DFocus && window.__missionPlanner) {{
+              window.__pendingMission3DFocus = false;
+              window.__missionPlanner.flyToMission3D(map);
+            }}
+          }}
           lastStarCamKey = "";
           renderStarfield(map);
         }}
@@ -7194,6 +9432,10 @@ def build_map_html() -> str:
     if (tabMission) {{
       tabMission.addEventListener("click", () => setViewMode("mission"));
       tabMission.addEventListener("mouseenter", () => modePill && modePill.setAttribute("data-hover", "mission"));
+    }}
+    if (tabAttack) {{
+      tabAttack.addEventListener("click", () => setViewMode("attack"));
+      tabAttack.addEventListener("mouseenter", () => modePill && modePill.setAttribute("data-hover", "attack"));
     }}
     if (modePill) {{
       modePill.addEventListener("mouseleave", () => modePill.removeAttribute("data-hover"));
@@ -7254,6 +9496,20 @@ def build_map_html() -> str:
         geoColorEnabled = !geoColorEnabled;
         swGeoColor.classList.toggle("on", geoColorEnabled);
         syncGeoColorLayer(map);
+      }});
+    }}
+
+    const swTrees = document.getElementById("sw-trees");
+    if (swTrees) {{
+      swTrees.addEventListener("click", () => {{
+        treesEnabled = !treesEnabled;
+        swTrees.classList.toggle("on", treesEnabled);
+        syncTreesLayerVisibility(map);
+        if (treesEnabled) {{
+          scheduleRealTreesFetch(map, true, 0);
+        }} else {{
+          setTreesLoading(false);
+        }}
       }});
     }}
 
@@ -7353,7 +9609,6 @@ def build_map_html() -> str:
     const homeDragBar = document.getElementById("home-side-drag-bar");
     const homeDockBtn = document.getElementById("home-dock-btn");
     const homeCloseAllBtn = document.getElementById("home-close-all-btn");
-    const homeFloatResizer = document.getElementById("home-float-resizer");
     const homeCardsList = document.getElementById("home-cards-list");
 
     let homeMapResizeRaf = 0;
@@ -7429,6 +9684,14 @@ def build_map_html() -> str:
       }}
       scheduleHomeMapResize();
     }}
+    window.__ensureMissionPlaybackVisible = () => {{
+      if (!homePanelState.playback) {{
+        homePanelState.playback = true;
+        const pbBtn = document.querySelector('[data-home-panel-toggle="playback"]');
+        if (pbBtn) pbBtn.setAttribute("aria-checked", "true");
+        syncHomePanelUi();
+      }}
+    }};
     // Sub-panel expand/collapse & per-chart toggles inside #home-panel-menu
     document.querySelectorAll("[data-sublist-expand]").forEach((btn) => {{
       btn.addEventListener("click", (e) => {{
@@ -7640,47 +9903,135 @@ def build_map_html() -> str:
       homeDragBar.addEventListener("dblclick", () => setHomePanelDocked());
     }}
 
-    // Corner resize handle when floating (rAF 60 FPS + blur-safe)
-    if (homeFloatResizer && homeSidebar) {{
-      let fResizing = false, frRaf = 0, frX = 0, frY = 0;
-      let sX = 0, sY = 0, sW = 0, sH = 0;
+    // 8-way edge & corner width/height resize when #home-sidebar is floating (matches detached cards, zero corner icon)
+    if (homeSidebar) {{
+      const detectPanelEdge = (e) => {{
+        if (!homePanelFloating) return "";
+        const rect = homeSidebar.getBoundingClientRect();
+        const pad = 10;
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const onL = x >= -4 && x <= pad;
+        const onR = x >= rect.width - pad && x <= rect.width + 4;
+        const onT = y >= -4 && y <= pad;
+        const onB = y >= rect.height - pad && y <= rect.height + 4;
+        if (onT && onL) return "tl";
+        if (onT && onR) return "tr";
+        if (onB && onL) return "bl";
+        if (onB && onR) return "br";
+        if (onL) return "l";
+        if (onR) return "r";
+        if (onT) return "t";
+        if (onB) return "b";
+        return "";
+      }};
+      const cursorForPanelEdge = (edge) => {{
+        if (edge === "l" || edge === "r") return "ew-resize";
+        if (edge === "t" || edge === "b") return "ns-resize";
+        if (edge === "tl" || edge === "br") return "nwse-resize";
+        if (edge === "tr" || edge === "bl") return "nesw-resize";
+        return "";
+      }};
+
+      let fResizing = false, fEdge = "", fPid = null, frRaf = 0, frX = 0, frY = 0;
+      let sX = 0, sY = 0, sL = 0, sT = 0, sW = 0, sH = 0;
+
       const applyFResize = () => {{
         frRaf = 0;
         if (!fResizing) return;
+        const dx = frX - sX;
+        const dy = frY - sY;
         const vw = window.innerWidth || 1280;
         const vh = window.innerHeight || 760;
-        const nextW = Math.max(244, Math.min(520, Math.round(sW + (frX - sX))));
-        const nextH = Math.max(210, Math.min(vh - 28, Math.round(sH + (frY - sY))));
-        homeSidebar.style.width = `${{Math.min(nextW, vw - 24)}}px`;
-        homeSidebar.style.height = `${{nextH}}px`;
+        const minW = 244, maxW = Math.min(540, vw - 24);
+        const minH = 210, maxH = Math.max(minH, vh - 80);
+
+        let nl = sL, nt = sT, nw = sW, nh = sH;
+        if (fEdge.includes("r")) {{
+          nw = Math.max(minW, Math.min(maxW, sW + dx));
+        }}
+        if (fEdge.includes("l")) {{
+          nw = Math.max(minW, Math.min(maxW, sW - dx));
+          nl = Math.max(8, sL + (sW - nw));
+        }}
+        if (fEdge.includes("b")) {{
+          nh = Math.max(minH, Math.min(maxH, sH + dy));
+        }}
+        if (fEdge.includes("t")) {{
+          nh = Math.max(minH, Math.min(maxH, sH - dy));
+          const rawT = sT + (sH - nh);
+          if (rawT < 66) {{
+            nh = Math.max(minH, sH + (sT - 66));
+            nt = 66;
+          }} else {{
+            nt = rawT;
+          }}
+        }}
+
+        if (fEdge.includes("l")) {{
+          homeSidebar.style.left = `${{Math.round(nl)}}px`;
+          homeSidebar.style.right = "auto";
+        }}
+        if (fEdge.includes("t")) {{
+          homeSidebar.style.top = `${{Math.round(nt)}}px`;
+          homeSidebar.style.bottom = "auto";
+        }}
+        if (fEdge.includes("l") || fEdge.includes("r")) homeSidebar.style.width = `${{Math.round(nw)}}px`;
+        if (fEdge.includes("t") || fEdge.includes("b")) homeSidebar.style.height = `${{Math.round(nh)}}px`;
+        if (window.__ekfCharts && typeof window.__ekfCharts.redraw === "function") {{
+          window.__ekfCharts.redraw();
+        }}
       }};
-      homeFloatResizer.addEventListener("pointerdown", (e) => {{
+
+      homeSidebar.addEventListener("pointermove", (e) => {{
+        if (fResizing || !homePanelFloating) {{
+          if (!homePanelFloating) homeSidebar.style.cursor = "";
+          return;
+        }}
+        homeSidebar.style.cursor = cursorForPanelEdge(detectPanelEdge(e));
+      }});
+      homeSidebar.addEventListener("pointerleave", () => {{
+        if (!fResizing) homeSidebar.style.cursor = "";
+      }});
+
+      const onWinFResizeMove = (e) => {{
+        if (!fResizing || (fPid !== null && e.pointerId !== fPid)) return;
+        frX = e.clientX; frY = e.clientY;
+        if (!frRaf) frRaf = requestAnimationFrame(applyFResize);
+      }};
+      const endFResize = (e) => {{
+        if (!fResizing || (e && e.pointerId !== undefined && fPid !== null && e.pointerId !== fPid)) return;
+        fResizing = false;
+        fEdge = "";
+        fPid = null;
+        homeSidebar.style.cursor = "";
+        if (frRaf) {{ cancelAnimationFrame(frRaf); frRaf = 0; }}
+        document.body.classList.remove("home-card-interacting");
+        window.removeEventListener("pointermove", onWinFResizeMove);
+        window.removeEventListener("pointerup", endFResize);
+        window.removeEventListener("pointercancel", endFResize);
+        window.removeEventListener("blur", endFResize);
+      }};
+
+      homeSidebar.addEventListener("pointerdown", (e) => {{
         if (e.button !== 0 || !homePanelFloating) return;
+        const edge = detectPanelEdge(e);
+        if (!edge) return;
         e.preventDefault();
         e.stopPropagation();
         const rect = homeSidebar.getBoundingClientRect();
         fResizing = true;
+        fEdge = edge;
+        fPid = e.pointerId;
         sX = frX = e.clientX; sY = frY = e.clientY;
-        sW = rect.width; sH = rect.height;
+        sL = rect.left; sT = rect.top; sW = rect.width; sH = rect.height;
+        homeSidebar.style.cursor = cursorForPanelEdge(edge);
         document.body.classList.add("home-card-interacting");
-        if (homeFloatResizer.setPointerCapture) {{
-          try {{ homeFloatResizer.setPointerCapture(e.pointerId); }} catch (_e) {{}}
-        }}
-      }});
-      homeFloatResizer.addEventListener("pointermove", (e) => {{
-        if (!fResizing) return;
-        frX = e.clientX; frY = e.clientY;
-        if (!frRaf) frRaf = requestAnimationFrame(applyFResize);
-      }});
-      const endFResize = () => {{
-        if (!fResizing) return;
-        fResizing = false;
-        if (frRaf) {{ cancelAnimationFrame(frRaf); frRaf = 0; }}
-        document.body.classList.remove("home-card-interacting");
-      }};
-      homeFloatResizer.addEventListener("pointerup", endFResize);
-      homeFloatResizer.addEventListener("pointercancel", endFResize);
-      window.addEventListener("blur", endFResize);
+        window.addEventListener("pointermove", onWinFResizeMove);
+        window.addEventListener("pointerup", endFResize);
+        window.addEventListener("pointercancel", endFResize);
+        window.addEventListener("blur", endFResize);
+      }}, true);
     }}
 
     // Mission-style FLIP + Lift + Placeholder + Fly-to-Settle for Studio Panel cards (reorder, tear-out, & dock-back)
@@ -8441,7 +10792,7 @@ def build_map_html() -> str:
       const fixEl = document.getElementById("gnss-hud-fix");
       if (fixEl) {{
         if (d.fix3d) {{
-          fixEl.textContent = "3D FIX";
+          fixEl.textContent = "FIXED";
           fixEl.classList.remove("nofix");
         }} else {{
           fixEl.textContent = "NO FIX";
@@ -8543,7 +10894,7 @@ def build_map_html() -> str:
       }}
     }}
     function onAlertGnss(d) {{
-      const fixStr = d.fix3d ? "3D FIX" : "NO FIX";
+      const fixStr = d.fix3d ? "FIXED" : "NO FIX";
       if (fixStr !== lastAlertFix) {{
         lastAlertFix = fixStr;
         const msg = d.fix3d
@@ -8848,11 +11199,26 @@ def build_map_html() -> str:
 
     renderStarfield(map);
     scheduleHudUpdate(map);
+    map.on("moveend", () => scheduleRealTreesFetch(map, false, 180));
+    map.on("zoomend", () => scheduleRealTreesFetch(map, false, 180));
+    map.on("style.load", () => {{
+      syncTreesLayerVisibility(map);
+      if (treesEnabled && window.__activeViewMode !== "mission" && map.getZoom() >= BUILDING_MIN_ZOOM) {{
+        const src = map.getSource("real-trees");
+        if (src && _lastTreesGeoJson && _lastTreesGeoJson.features && _lastTreesGeoJson.features.length > 0) {{
+          src.setData(_lastTreesGeoJson);
+        }}
+        scheduleRealTreesFetch(map, false, 0);
+      }}
+    }});
     if (window.__liveLayers) {{
       window.__liveLayers.init(map);
     }}
     if (window.__missionPlanner) {{
       window.__missionPlanner.init(map);
+    }}
+    if (window.__attackMode) {{
+      window.__attackMode.init(map);
     }}
     if (window.__drone3d) {{
       if (typeof map.setMaxPitch === "function") map.setMaxPitch(72);
@@ -8893,6 +11259,7 @@ def build_map_html() -> str:
 
 _GNSS_BRIDGE: gnss_bridge_client.GNSSBridgeClient | None = None
 _EKF_BRIDGE: ekf_bridge_client.EKFBridgeClient | None = None
+_JAMMING_BRIDGE: jamming_bridge_client.JammingBridgeClient | None = None
 _SPRITE_MEM_CACHE: dict[str, bytes] = {}
 
 
@@ -8910,6 +11277,13 @@ def _get_ekf_bridge(studio_dir: Path) -> ekf_bridge_client.EKFBridgeClient:
     return _EKF_BRIDGE
 
 
+def _get_jamming_bridge(studio_dir: Path) -> jamming_bridge_client.JammingBridgeClient:
+    global _JAMMING_BRIDGE
+    if _JAMMING_BRIDGE is None:
+        _JAMMING_BRIDGE = jamming_bridge_client.JammingBridgeClient(studio_dir)
+    return _JAMMING_BRIDGE
+
+
 class _StudioHandler(http.server.SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -8923,9 +11297,11 @@ class _StudioHandler(http.server.SimpleHTTPRequestHandler):
         return
 
     def end_headers(self) -> None:
-        # Enable browser caching for static JS/font/thumb assets while keeping HTML/API fresh
-        if self.path.startswith("/assets/"):
+        # Keep JS fresh across restarts while caching static fonts/thumbs/images
+        if self.path.startswith("/assets/") and not self.path.split("?", 1)[0].endswith(".js"):
             self.send_header("Cache-Control", "public, max-age=3600")
+        elif self.path.startswith("/assets/"):
+            self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
     def _send_raw_json(self, body: bytes, status: int = 200) -> None:
@@ -9133,6 +11509,41 @@ class _StudioHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json({"ok": False, "error": str(exc)}, status=500)
             return
 
+        if parsed.path == "/api/jamming/models":
+            self._send_json(jamming_bridge_client.get_metadata())
+            return
+
+        if parsed.path == "/api/trees":
+            try:
+                qs = urllib.parse.parse_qs(parsed.query)
+                west = float(qs.get("west", ["0"])[0])
+                south = float(qs.get("south", ["0"])[0])
+                east = float(qs.get("east", ["0"])[0])
+                north = float(qs.get("north", ["0"])[0])
+                geo = trees_feed.get_trees_for_bbox(cache_dir, west, south, east, north)
+                self._send_raw_json(json.dumps(geo, separators=(",", ":")).encode("utf-8"))
+            except Exception as exc:
+                self._send_json({"type": "FeatureCollection", "features": [], "error": str(exc)}, status=400)
+            return
+
+        if parsed.path == "/api/attack/env/status":
+            try:
+                qs = urllib.parse.parse_qs(parsed.query)
+                mid = str(qs.get("missionId", ["empty"])[0])
+                self._send_json(attack_env.get_status(cache_dir, mid))
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        if parsed.path == "/api/attack/env/trees":
+            try:
+                qs = urllib.parse.parse_qs(parsed.query)
+                mid = str(qs.get("missionId", ["empty"])[0])
+                self._send_raw_json(attack_env.get_trees_raw_json(cache_dir, mid))
+            except Exception as exc:
+                self._send_json({"v": 2, "treeCount": 0, "trees": [], "error": str(exc)}, status=400)
+            return
+
         if parsed.path == "/api/wind/grid":
             try:
                 data = data_feeds.get_global_wind_grid(cache_dir)
@@ -9239,6 +11650,73 @@ class _StudioHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json({"ok": False, "error": str(exc)}, status=400)
             return
 
+        if parsed.path == "/api/jamming/configure":
+            try:
+                body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+                bridge = _get_jamming_bridge(Path(self.directory))
+                raw_json = bridge.configure_raw_json(body)
+                self._send_raw_json(raw_json)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        if parsed.path == "/api/jamming/jammers":
+            try:
+                body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+                bridge = _get_jamming_bridge(Path(self.directory))
+                raw_json = bridge.set_jammers_raw_json(body)
+                self._send_raw_json(raw_json)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        if parsed.path == "/api/jamming/threat-radius":
+            try:
+                body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+                bridge = _get_jamming_bridge(Path(self.directory))
+                raw_json = bridge.threat_radius_raw_json(body)
+                self._send_raw_json(raw_json)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        if parsed.path == "/api/jamming/step":
+            try:
+                body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+                bridge = _get_jamming_bridge(Path(self.directory))
+                raw_json = bridge.step_raw_json(body)
+                self._send_raw_json(raw_json)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        if parsed.path == "/api/attack/env/sync":
+            try:
+                body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+                res = attack_env.start_sync(cache_dir, body)
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        if parsed.path == "/api/attack/env/jammer-trees":
+            try:
+                body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+                res = attack_env.sync_jammer_vicinity_trees(cache_dir, body)
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
+        if parsed.path == "/api/attack/env/los-profile":
+            try:
+                body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+                res = attack_env.profile_los_ray(cache_dir, body)
+                self._send_json(res)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=400)
+            return
+
         if parsed.path == "/api/settings/google-key":
             try:
                 body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
@@ -9333,6 +11811,9 @@ def main() -> None:
 
     # Pre-cache style JSON lokal agar startup & switch Dark<->Light instan
     ensure_cached_styles(cache_dir)
+    threading.Thread(
+        target=trees_feed.warmup_index, args=(cache_dir,), daemon=True
+    ).start()
 
     html_path = app_dir / "index.html"
     html_content = build_map_html()
@@ -9380,6 +11861,8 @@ def main() -> None:
             _GNSS_BRIDGE.close()
         if _EKF_BRIDGE is not None:
             _EKF_BRIDGE.close()
+        if _JAMMING_BRIDGE is not None:
+            _JAMMING_BRIDGE.close()
         if lock_fh is not None:
             try:
                 lock_fh.close()
